@@ -1,0 +1,91 @@
+export const initialEquipment = [
+  {
+    id: 1,
+    name: 'Sony FX6 Cinema Camera',
+    category: 'Camera',
+    sku: 'CAM-SFX6-001',
+    location: 'A-12-04',
+    status: 'Available',
+    quantity: 8,
+    value: '$19,200',
+  },
+  {
+    id: 2,
+    name: 'Canon RF 24-70mm F2.8L',
+    category: 'Lens',
+    sku: 'LEN-RF2470-02',
+    location: 'B-04-12',
+    status: 'Rented',
+    quantity: 14,
+    value: '$28,700',
+  },
+  {
+    id: 3,
+    name: 'ARRI SkyPanel S60-C',
+    category: 'Lighting',
+    sku: 'LGT-ASP60C-11',
+    location: 'C-02-08',
+    status: 'Available',
+    quantity: 6,
+    value: '$14,400',
+  },
+  {
+    id: 4,
+    name: 'DJI RS 3 Pro Gimbal',
+    category: 'Support',
+    sku: 'SUP-RS3P-07',
+    location: 'A-08-03',
+    status: 'Maintenance',
+    quantity: 3,
+    value: '$2,697',
+  },
+  {
+    id: 5,
+    name: 'Sennheiser MKH 416',
+    category: 'Audio',
+    sku: 'AUD-MKH416-05',
+    location: 'D-01-16',
+    status: 'Available',
+    quantity: 10,
+    value: '$10,900',
+  },
+];
+
+export const initialDrivers = [
+  {
+    id: 1,
+    name: 'Ethan Carter',
+    initials: 'EC',
+    route: 'Downtown → Studio 14',
+    status: 'On route',
+    time: 'Arrives in 18 min',
+    color: 'blue',
+  },
+  {
+    id: 2,
+    name: 'Maya Rodriguez',
+    initials: 'MR',
+    route: 'Warehouse → Film City',
+    status: 'Available',
+    time: 'Ready for dispatch',
+    color: 'purple',
+  },
+  {
+    id: 3,
+    name: 'Noah Williams',
+    initials: 'NW',
+    route: 'Northside → Warehouse',
+    status: 'On break',
+    time: 'Back at 02:15 PM',
+    color: 'orange',
+  },
+];
+
+export const navItems = [
+  ['overview', 'Overview', 'grid'],
+  ['inventory', 'Inventory', 'box'],
+  ['orders', 'Orders', 'clipboard'],
+  ['drivers', 'Drivers', 'truck'],
+  ['customers', 'Customers', 'users'],
+];
+
