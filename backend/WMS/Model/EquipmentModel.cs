@@ -12,5 +12,6 @@ namespace WMS.Model
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public EquipmentCategory EquipmentCategory { get; set; } = null!;
+        public ICollection<EquipmentUnit> EquipmentUnits { get; set; } = new List<EquipmentUnit>();
     }
 }

@@ -17,6 +17,7 @@ builder.Services.AddDbContext<WmsDbContext>(
 
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IEquipmentModelService, EquipmentModelService>();
+builder.Services.AddScoped<IEquipmentUnitService, EquipmentUnitService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
