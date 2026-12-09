@@ -84,6 +84,47 @@ namespace WMS.Migrations
                     b.ToTable("EquipmentModels");
                 });
 
+            modelBuilder.Entity("WMS.Model.EquipmentUnit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssetTag")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EquipmentModelId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SerialNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentModelId");
+
+                    b.ToTable("EquipmentUnits");
+                });
+
             modelBuilder.Entity("WMS.Model.EquipmentModel", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentCategory", "EquipmentCategory")
@@ -95,9 +136,25 @@ namespace WMS.Migrations
                     b.Navigation("EquipmentCategory");
                 });
 
+            modelBuilder.Entity("WMS.Model.EquipmentUnit", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
+                        .WithMany("EquipmentUnits")
+                        .HasForeignKey("EquipmentModelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentModel");
+                });
+
             modelBuilder.Entity("WMS.Model.EquipmentCategory", b =>
                 {
                     b.Navigation("EquipmentModels");
+                });
+
+            modelBuilder.Entity("WMS.Model.EquipmentModel", b =>
+                {
+                    b.Navigation("EquipmentUnits");
                 });
 #pragma warning restore 612, 618
         }

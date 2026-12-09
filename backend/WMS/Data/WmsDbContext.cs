@@ -11,5 +11,6 @@ namespace WMS.Data
 
         public DbSet<EquipmentCategory> EquipmentCategories { get; set; }
         public DbSet<EquipmentModel> EquipmentModels { get; set; }
+        public DbSet<EquipmentUnit> EquipmentUnits { get; set; }
     }
 }
