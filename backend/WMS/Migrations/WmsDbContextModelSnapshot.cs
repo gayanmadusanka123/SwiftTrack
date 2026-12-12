@@ -151,6 +151,35 @@ namespace WMS.Migrations
                     b.ToTable("EquipmentUnits");
                 });
 
+            modelBuilder.Entity("WMS.Model.LensSpecifications", b =>
+                {
+                    b.Property<int>("EquipmentModelId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("FocalLengthMax")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("FocalLengthMin")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool?>("HasImageStabilization")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LensType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("MaximumAperture")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<string>("MountType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("EquipmentModelId");
+
+                    b.ToTable("LensSpecifications");
+                });
+
             modelBuilder.Entity("WMS.Model.CameraSpecifications", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
@@ -184,6 +213,17 @@ namespace WMS.Migrations
                     b.Navigation("EquipmentModel");
                 });
 
+            modelBuilder.Entity("WMS.Model.LensSpecifications", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
+                        .WithOne("LensSpecifications")
+                        .HasForeignKey("WMS.Model.LensSpecifications", "EquipmentModelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentModel");
+                });
+
             modelBuilder.Entity("WMS.Model.EquipmentCategory", b =>
                 {
                     b.Navigation("EquipmentModels");
@@ -194,6 +234,8 @@ namespace WMS.Migrations
                     b.Navigation("CameraSpecifications");
 
                     b.Navigation("EquipmentUnits");
+
+                    b.Navigation("LensSpecifications");
                 });
 #pragma warning restore 612, 618
         }
