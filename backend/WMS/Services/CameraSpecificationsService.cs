@@ -15,6 +15,25 @@ namespace WMS.Services
             _context = context;
         }
 
+        public async Task<IEnumerable<CameraSpecificationsResponse>> GetAllAsync()
+        {
+            var specifications = await _context.CameraSpecifications
+                .Include(cs => cs.EquipmentModel)
+                .AsNoTracking()
+                .ToListAsync();
+
+            return specifications.Select(cs => new CameraSpecificationsResponse
+            {
+                EquipmentModelId = cs.EquipmentModelId,
+                EquipmentModelName = cs.EquipmentModel.Name,
+                SensorType = cs.SensorType,
+                ResolutionMegapixels = cs.ResolutionMegapixels,
+                VideoCapability = cs.VideoCapability,
+                MountType = cs.MountType,
+                AutofocusSystem = cs.AutofocusSystem
+            });
+        }
+
         public async Task<CameraSpecificationsResponse?> GetByEquipmentModelIdAsync(
             int equipmentModelId)
         {

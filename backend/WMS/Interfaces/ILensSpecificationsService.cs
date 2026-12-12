@@ -4,6 +4,8 @@ namespace WMS.Interfaces
 {
     public interface ILensSpecificationsService
     {
+        Task<IEnumerable<LensSpecificationsResponse>> GetAllAsync();
+
         Task<LensSpecificationsResponse?> GetByEquipmentModelIdAsync(int equipmentModelId);
 
         Task<LensSpecificationsResponse> CreateAsync(

@@ -15,6 +15,26 @@ namespace WMS.Services
             _context = context;
         }
 
+        public async Task<IEnumerable<LensSpecificationsResponse>> GetAllAsync()
+        {
+            var specifications = await _context.LensSpecifications
+                .Include(ls => ls.EquipmentModel)
+                .AsNoTracking()
+                .ToListAsync();
+
+            return specifications.Select(ls => new LensSpecificationsResponse
+            {
+                EquipmentModelId = ls.EquipmentModelId,
+                EquipmentModelName = ls.EquipmentModel.Name,
+                FocalLengthMin = ls.FocalLengthMin,
+                FocalLengthMax = ls.FocalLengthMax,
+                MaximumAperture = ls.MaximumAperture,
+                MountType = ls.MountType,
+                LensType = ls.LensType,
+                HasImageStabilization = ls.HasImageStabilization
+            });
+        }
+
         public async Task<LensSpecificationsResponse?> GetByEquipmentModelIdAsync(int equipmentModelId)
         {
             var specifications = await _context.LensSpecifications

@@ -4,6 +4,7 @@ namespace WMS.Interfaces
 {
     public interface ICameraSpecificationsService
     {
+        Task<IEnumerable<CameraSpecificationsResponse>> GetAllAsync();
         Task<CameraSpecificationsResponse?> GetByEquipmentModelIdAsync(int equipmentModelId);
 
         Task<CameraSpecificationsResponse> CreateAsync(

@@ -15,6 +15,13 @@ namespace WMS.Controllers
             _service = service;
         }
 
+        [HttpGet]
+        public async Task<IActionResult> GetAll()
+        {
+            var specifications = await _service.GetAllAsync();
+            return Ok(specifications);
+        }
+
         [HttpGet("{equipmentModelId}")]
         public async Task<IActionResult> GetByEquipmentModelId(int equipmentModelId)
         {
