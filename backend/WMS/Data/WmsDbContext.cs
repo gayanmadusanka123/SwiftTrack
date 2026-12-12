@@ -12,5 +12,20 @@ namespace WMS.Data
         public DbSet<EquipmentCategory> EquipmentCategories { get; set; }
         public DbSet<EquipmentModel> EquipmentModels { get; set; }
         public DbSet<EquipmentUnit> EquipmentUnits { get; set; }
+        public DbSet<CameraSpecifications> CameraSpecifications { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<CameraSpecifications>()
+                .HasKey(cs => cs.EquipmentModelId);
+
+            modelBuilder.Entity<CameraSpecifications>()
+                .HasOne(cs => cs.EquipmentModel)
+                .WithOne(em => em.CameraSpecifications)
+                .HasForeignKey<CameraSpecifications>(cs => cs.EquipmentModelId)
+                .OnDelete(DeleteBehavior.Cascade);
+        }
     }
 }

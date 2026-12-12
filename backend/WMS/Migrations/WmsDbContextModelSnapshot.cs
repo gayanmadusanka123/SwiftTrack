@@ -22,6 +22,32 @@ namespace WMS.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("WMS.Model.CameraSpecifications", b =>
+                {
+                    b.Property<int>("EquipmentModelId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AutofocusSystem")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MountType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("ResolutionMegapixels")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("SensorType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VideoCapability")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("EquipmentModelId");
+
+                    b.ToTable("CameraSpecifications");
+                });
+
             modelBuilder.Entity("WMS.Model.EquipmentCategory", b =>
                 {
                     b.Property<int>("Id")
@@ -125,6 +151,17 @@ namespace WMS.Migrations
                     b.ToTable("EquipmentUnits");
                 });
 
+            modelBuilder.Entity("WMS.Model.CameraSpecifications", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
+                        .WithOne("CameraSpecifications")
+                        .HasForeignKey("WMS.Model.CameraSpecifications", "EquipmentModelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentModel");
+                });
+
             modelBuilder.Entity("WMS.Model.EquipmentModel", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentCategory", "EquipmentCategory")
@@ -154,6 +191,8 @@ namespace WMS.Migrations
 
             modelBuilder.Entity("WMS.Model.EquipmentModel", b =>
                 {
+                    b.Navigation("CameraSpecifications");
+
                     b.Navigation("EquipmentUnits");
                 });
 #pragma warning restore 612, 618

@@ -13,5 +13,6 @@ namespace WMS.Model
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public EquipmentCategory EquipmentCategory { get; set; } = null!;
         public ICollection<EquipmentUnit> EquipmentUnits { get; set; } = new List<EquipmentUnit>();
+        public CameraSpecifications? CameraSpecifications { get; set; }
     }
 }
