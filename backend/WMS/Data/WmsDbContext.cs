@@ -14,6 +14,7 @@ namespace WMS.Data
         public DbSet<EquipmentUnit> EquipmentUnits { get; set; }
         public DbSet<CameraSpecifications> CameraSpecifications { get; set; }
         public DbSet<LensSpecifications> LensSpecifications { get; set; }
+        public DbSet<StorageLocation> StorageLocations { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -36,6 +37,13 @@ namespace WMS.Data
                 .WithOne(em => em.LensSpecifications)
                 .HasForeignKey<LensSpecifications>(ls => ls.EquipmentModelId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Storage Location - Equipment Units (One-to-Many)
+            modelBuilder.Entity<EquipmentUnit>()
+                .HasOne(eu => eu.StorageLocation)
+                .WithMany(sl => sl.EquipmentUnits)
+                .HasForeignKey(eu => eu.StorageLocationId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 }
