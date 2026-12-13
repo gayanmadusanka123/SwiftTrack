@@ -11,6 +11,11 @@
         public string? Notes { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
         public EquipmentModel EquipmentModel { get; set; } = null!;
+
+        public int? StorageLocationId { get; set; }
+        public StorageLocation? StorageLocation { get; set; } 
+
     }
 }

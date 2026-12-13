@@ -144,9 +144,14 @@ namespace WMS.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("StorageLocationId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EquipmentModelId");
+
+                    b.HasIndex("StorageLocationId");
 
                     b.ToTable("EquipmentUnits");
                 });
@@ -180,6 +185,32 @@ namespace WMS.Migrations
                     b.ToTable("LensSpecifications");
                 });
 
+            modelBuilder.Entity("WMS.Model.StorageLocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StorageLocations");
+                });
+
             modelBuilder.Entity("WMS.Model.CameraSpecifications", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
@@ -210,7 +241,14 @@ namespace WMS.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("WMS.Model.StorageLocation", "StorageLocation")
+                        .WithMany("EquipmentUnits")
+                        .HasForeignKey("StorageLocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("EquipmentModel");
+
+                    b.Navigation("StorageLocation");
                 });
 
             modelBuilder.Entity("WMS.Model.LensSpecifications", b =>
@@ -236,6 +274,11 @@ namespace WMS.Migrations
                     b.Navigation("EquipmentUnits");
 
                     b.Navigation("LensSpecifications");
+                });
+
+            modelBuilder.Entity("WMS.Model.StorageLocation", b =>
+                {
+                    b.Navigation("EquipmentUnits");
                 });
 #pragma warning restore 612, 618
         }

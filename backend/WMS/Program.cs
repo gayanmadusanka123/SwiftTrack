@@ -20,6 +20,7 @@ builder.Services.AddScoped<IEquipmentModelService, EquipmentModelService>();
 builder.Services.AddScoped<IEquipmentUnitService, EquipmentUnitService>();
 builder.Services.AddScoped<ICameraSpecificationsService, CameraSpecificationsService>();
 builder.Services.AddScoped<ILensSpecificationsService, LensSpecificationsService>();
+builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
