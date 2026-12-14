@@ -15,6 +15,7 @@ namespace WMS.Data
         public DbSet<CameraSpecifications> CameraSpecifications { get; set; }
         public DbSet<LensSpecifications> LensSpecifications { get; set; }
         public DbSet<StorageLocation> StorageLocations { get; set; }
+        public DbSet<UnitLocationHistory> UnitLocationHistories { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -44,6 +45,24 @@ namespace WMS.Data
                 .WithMany(sl => sl.EquipmentUnits)
                 .HasForeignKey(eu => eu.StorageLocationId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<UnitLocationHistory>()
+                .HasOne(h => h.EquipmentUnit)
+                .WithMany()
+                .HasForeignKey(h => h.EquipmentUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UnitLocationHistory>()
+                .HasOne(h => h.FromStorageLocation)
+                .WithMany()
+                .HasForeignKey(h => h.FromStorageLocationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UnitLocationHistory>()
+                .HasOne(h => h.ToStorageLocation)
+                .WithMany()
+                .HasForeignKey(h => h.ToStorageLocationId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }
