@@ -23,6 +23,7 @@ builder.Services.AddScoped<ILensSpecificationsService, LensSpecificationsService
 builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
 builder.Services.AddScoped<IUnitLocationService, UnitLocationService>();
 builder.Services.AddScoped<IMaintenanceRecordService, MaintenanceRecordService>();
+builder.Services.AddScoped<IInspectionRecordService, InspectionRecordService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

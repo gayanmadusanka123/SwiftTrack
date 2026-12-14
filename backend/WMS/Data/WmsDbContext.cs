@@ -17,6 +17,7 @@ namespace WMS.Data
         public DbSet<StorageLocation> StorageLocations { get; set; }
         public DbSet<UnitLocationHistory> UnitLocationHistories { get; set; }
         public DbSet<MaintenanceRecord> MaintenanceRecords { get; set; }
+        public DbSet<InspectionRecord> InspectionRecords { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -69,6 +70,12 @@ namespace WMS.Data
                 .HasOne(m => m.EquipmentUnit)
                 .WithMany(eu => eu.MaintenanceRecords)
                 .HasForeignKey(m => m.EquipmentUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<InspectionRecord>()
+                .HasOne(i => i.EquipmentUnit)
+                .WithMany(eu => eu.InspectionRecords)
+                .HasForeignKey(i => i.EquipmentUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

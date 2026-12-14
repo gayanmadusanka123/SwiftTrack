@@ -20,5 +20,7 @@
         public ICollection<MaintenanceRecord> MaintenanceRecords { get; set; }
             = new List<MaintenanceRecord>();
 
+        public ICollection<InspectionRecord> InspectionRecords { get; set; }
+            = new List<InspectionRecord>();
     }
 }

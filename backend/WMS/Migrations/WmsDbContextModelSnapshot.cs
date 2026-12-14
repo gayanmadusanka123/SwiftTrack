@@ -156,6 +156,44 @@ namespace WMS.Migrations
                     b.ToTable("EquipmentUnits");
                 });
 
+            modelBuilder.Entity("WMS.Model.InspectionRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EquipmentUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("InspectionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InspectionType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentUnitId");
+
+                    b.ToTable("InspectionRecords");
+                });
+
             modelBuilder.Entity("WMS.Model.LensSpecifications", b =>
                 {
                     b.Property<int>("EquipmentModelId")
@@ -331,6 +369,17 @@ namespace WMS.Migrations
                     b.Navigation("StorageLocation");
                 });
 
+            modelBuilder.Entity("WMS.Model.InspectionRecord", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentUnit", "EquipmentUnit")
+                        .WithMany("InspectionRecords")
+                        .HasForeignKey("EquipmentUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentUnit");
+                });
+
             modelBuilder.Entity("WMS.Model.LensSpecifications", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
@@ -345,7 +394,7 @@ namespace WMS.Migrations
             modelBuilder.Entity("WMS.Model.MaintenanceRecord", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentUnit", "EquipmentUnit")
-                        .WithMany()
+                        .WithMany("MaintenanceRecords")
                         .HasForeignKey("EquipmentUnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -390,6 +439,13 @@ namespace WMS.Migrations
                     b.Navigation("EquipmentUnits");
 
                     b.Navigation("LensSpecifications");
+                });
+
+            modelBuilder.Entity("WMS.Model.EquipmentUnit", b =>
+                {
+                    b.Navigation("InspectionRecords");
+
+                    b.Navigation("MaintenanceRecords");
                 });
 
             modelBuilder.Entity("WMS.Model.StorageLocation", b =>
