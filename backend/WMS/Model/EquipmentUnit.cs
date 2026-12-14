@@ -15,7 +15,12 @@
         public EquipmentModel EquipmentModel { get; set; } = null!;
 
         public int? StorageLocationId { get; set; }
-        public StorageLocation? StorageLocation { get; set; } 
+        public StorageLocation? StorageLocation { get; set; }
 
+        public ICollection<MaintenanceRecord> MaintenanceRecords { get; set; }
+            = new List<MaintenanceRecord>();
+
+        public ICollection<InspectionRecord> InspectionRecords { get; set; }
+            = new List<InspectionRecord>();
     }
 }
