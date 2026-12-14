@@ -185,6 +185,52 @@ namespace WMS.Migrations
                     b.ToTable("LensSpecifications");
                 });
 
+            modelBuilder.Entity("WMS.Model.MaintenanceRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EquipmentUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaintenanceType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentUnitId");
+
+                    b.ToTable("MaintenanceRecords");
+                });
+
             modelBuilder.Entity("WMS.Model.StorageLocation", b =>
                 {
                     b.Property<int>("Id")
@@ -294,6 +340,17 @@ namespace WMS.Migrations
                         .IsRequired();
 
                     b.Navigation("EquipmentModel");
+                });
+
+            modelBuilder.Entity("WMS.Model.MaintenanceRecord", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentUnit", "EquipmentUnit")
+                        .WithMany()
+                        .HasForeignKey("EquipmentUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentUnit");
                 });
 
             modelBuilder.Entity("WMS.Model.UnitLocationHistory", b =>
