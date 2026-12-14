@@ -1,6 +1,6 @@
-# SwiftTrack WMS – Maintenance & Inspection API Testing
+### SwiftTrack WMS – Maintenance & Inspection API Testing
 
-## 1. Configuration
+#### 1. Configuration
 
 **Base URL:**
 
@@ -18,9 +18,9 @@ All endpoints below use the direct WMS base URL unless otherwise specified.
 
 ---
 
-## 2. Equipment Unit
+#### 2. Equipment Unit
 
-### Get equipment unit by ID
+##### Get equipment unit by ID
 
 **GET**
 ```http
@@ -34,7 +34,7 @@ Example:
 
 Use this endpoint to verify the current equipment status.
 
-### Equipment status values
+##### Equipment status values
 
 | Value | Status |
 |---|---|
@@ -47,23 +47,23 @@ Use this endpoint to verify the current equipment status.
 
 ---
 
-# 3. Maintenance Records API
+### 3. Maintenance Records API
 
-## 3.1 Get all maintenance records
+#### 3.1 Get all maintenance records
 
 **GET**
 ```http
 /api/maintenance-records
 ```
 
-## 3.2 Get maintenance record by ID
+#### 3.2 Get maintenance record by ID
 
 **GET**
 ```http
 /api/maintenance-records/{id}
 ```
 
-## 3.3 Create maintenance record
+#### 3.3 Create maintenance record
 
 **POST**
 ```http
@@ -88,7 +88,7 @@ Expected result:
 - Maintenance record status becomes `InProgress`.
 - Equipment unit status becomes `Maintenance` (4).
 
-## 3.4 Update / Complete maintenance record
+#### 3.4 Update / Complete maintenance record
 
 **PUT**
 ```http
@@ -115,7 +115,7 @@ Expected result:
 - Maintenance record status becomes `Completed`.
 - Equipment unit status becomes `UnderInspection` (3).
 
-## 3.5 Cancel maintenance record
+#### 3.5 Cancel maintenance record
 
 **DELETE**
 ```http
@@ -124,7 +124,7 @@ Expected result:
 
 This performs a soft cancellation rather than physically deleting the maintenance record.
 
-## 3.6 Get maintenance history for an equipment unit
+#### 3.6 Get maintenance history for an equipment unit
 
 **GET**
 ```http
@@ -138,23 +138,23 @@ Example:
 
 ---
 
-# 4. Inspection Records API
+### 4. Inspection Records API
 
-## 4.1 Get all inspection records
+#### 4.1 Get all inspection records
 
 **GET**
 ```http
 /api/inspection-records
 ```
 
-## 4.2 Get inspection record by ID
+#### 4.2 Get inspection record by ID
 
 **GET**
 ```http
 /api/inspection-records/{id}
 ```
 
-## 4.3 Create inspection record
+#### 4.3 Create inspection record
 
 **POST**
 ```http
@@ -193,7 +193,7 @@ Expected status changes:
 - Passed → Available (0)
 - Failed → Maintenance (4)
 
-## 4.4 Get inspection history by equipment unit
+#### 4.4 Get inspection history by equipment unit
 
 **GET**
 ```http
@@ -209,11 +209,11 @@ Returns inspection records in newest-first order.
 
 ---
 
-# 5. Complete Passed Inspection Workflow
+### 5. Complete Passed Inspection Workflow
 
 This workflow tests whether equipment can return to rental availability after successful maintenance.
 
-### Step 1 – Create maintenance
+##### Step 1 – Create maintenance
 
 **POST** `/api/maintenance-records`
 
@@ -232,7 +232,7 @@ Expected:
 - Maintenance record: `InProgress`
 - Equipment unit: `Maintenance (4)`
 
-### Step 2 – Complete maintenance
+##### Step 2 – Complete maintenance
 
 **PUT** `/api/maintenance-records/{maintenanceId}`
 
@@ -252,7 +252,7 @@ Expected:
 - Maintenance record: `Completed`
 - Equipment unit: `UnderInspection (3)`
 
-### Step 3 – Create Passed inspection
+##### Step 3 – Create Passed inspection
 
 **POST** `/api/inspection-records`
 
@@ -270,7 +270,7 @@ Expected:
 - Inspection record: `Passed`
 - Equipment unit: `Available (0)`
 
-### Step 4 – Verify equipment status
+##### Step 4 – Verify equipment status
 
 **GET** `/api/equipment-units/1`
 
@@ -283,7 +283,7 @@ Expected:
 }
 ```
 
-### Step 5 – Verify inspection history
+##### Step 5 – Verify inspection history
 
 **GET** `/api/inspection-records/equipment-unit/1`
 
@@ -291,11 +291,11 @@ Expected: The new Passed inspection should appear in the history.
 
 ---
 
-# 6. Complete Failed Inspection Workflow
+### 6. Complete Failed Inspection Workflow
 
 This workflow tests whether equipment is returned to maintenance when it fails inspection.
 
-### Step 1 – Create another maintenance record
+##### Step 1 – Create another maintenance record
 
 **POST** `/api/maintenance-records`
 
@@ -314,7 +314,7 @@ Expected:
 - Maintenance record: `InProgress`
 - Equipment unit: `Maintenance (4)`
 
-### Step 2 – Complete maintenance
+##### Step 2 – Complete maintenance
 
 **PUT** `/api/maintenance-records/{maintenanceId}`
 
@@ -334,7 +334,7 @@ Expected:
 - Maintenance record: `Completed`
 - Equipment unit: `UnderInspection (3)`
 
-### Step 3 – Create Failed inspection
+##### Step 3 – Create Failed inspection
 
 **POST** `/api/inspection-records`
 
@@ -352,7 +352,7 @@ Expected:
 - Inspection record: `Failed`
 - Equipment unit: `Maintenance (4)`
 
-### Step 4 – Verify equipment status
+##### Step 4 – Verify equipment status
 
 **GET** `/api/equipment-units/1`
 
@@ -365,7 +365,7 @@ Expected:
 }
 ```
 
-### Step 5 – Verify inspection history
+##### Step 5 – Verify inspection history
 
 **GET** `/api/inspection-records/equipment-unit/1`
 
@@ -373,7 +373,7 @@ Expected: Both Passed and Failed inspection records should appear.
 
 ---
 
-# 7. Expected Equipment Lifecycle
+### 7. Expected Equipment Lifecycle
 
 ```text
        Available (0)
@@ -399,7 +399,7 @@ Expected: Both Passed and Failed inspection records should appear.
 
 ---
 
-# 8. Important Validation Tests
+### 8. Important Validation Tests
 
 | Test | Expected result |
 |---|---|
@@ -418,7 +418,7 @@ Expected: Both Passed and Failed inspection records should appear.
 
 ---
 
-# 9. Final Verification Checklist
+### 9. Final Verification Checklist
 
 - [ ] Maintenance CRUD endpoints tested.
 - [ ] Maintenance history endpoint tested.
