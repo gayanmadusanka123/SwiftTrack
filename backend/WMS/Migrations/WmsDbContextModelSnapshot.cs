@@ -211,6 +211,40 @@ namespace WMS.Migrations
                     b.ToTable("StorageLocations");
                 });
 
+            modelBuilder.Entity("WMS.Model.UnitLocationHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EquipmentUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FromStorageLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ToStorageLocationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentUnitId");
+
+                    b.HasIndex("FromStorageLocationId");
+
+                    b.HasIndex("ToStorageLocationId");
+
+                    b.ToTable("UnitLocationHistories");
+                });
+
             modelBuilder.Entity("WMS.Model.CameraSpecifications", b =>
                 {
                     b.HasOne("WMS.Model.EquipmentModel", "EquipmentModel")
@@ -260,6 +294,31 @@ namespace WMS.Migrations
                         .IsRequired();
 
                     b.Navigation("EquipmentModel");
+                });
+
+            modelBuilder.Entity("WMS.Model.UnitLocationHistory", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentUnit", "EquipmentUnit")
+                        .WithMany()
+                        .HasForeignKey("EquipmentUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WMS.Model.StorageLocation", "FromStorageLocation")
+                        .WithMany()
+                        .HasForeignKey("FromStorageLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WMS.Model.StorageLocation", "ToStorageLocation")
+                        .WithMany()
+                        .HasForeignKey("ToStorageLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("EquipmentUnit");
+
+                    b.Navigation("FromStorageLocation");
+
+                    b.Navigation("ToStorageLocation");
                 });
 
             modelBuilder.Entity("WMS.Model.EquipmentCategory", b =>

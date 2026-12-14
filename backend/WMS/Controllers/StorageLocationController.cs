@@ -66,5 +66,19 @@ namespace WMS.Controllers
 
             return NoContent();
         }
+
+        [HttpGet("{id}/equipment-units")]
+        public async Task<IActionResult> GetEquipmentUnits(int id)
+        {
+            try
+            {
+                var units = await _service.GetEquipmentUnitsAsync(id);
+                return Ok(units);
+            }
+            catch(ArgumentException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
     }
 }
