@@ -9,5 +9,6 @@ namespace WMS.Interfaces
         Task<StorageLocationResponse> CreateAsync(StorageLocationRequest request);
         Task<StorageLocationResponse?> UpdateAsync(int id, StorageLocationRequest request);
         Task<bool> DeleteAsync(int id);
+        Task<IEnumerable<EquipmentUnitResponse>> GetEquipmentUnitsAsync(int locationId);
     }
 }

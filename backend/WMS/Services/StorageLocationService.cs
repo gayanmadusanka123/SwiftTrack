@@ -84,6 +84,35 @@ namespace WMS.Services
             return true;
         }
 
+        public async Task<IEnumerable<EquipmentUnitResponse>> GetEquipmentUnitsAsync(
+            int locationId)
+        {
+            var locationExists = await _context.StorageLocations
+                .AnyAsync(sl => sl.Id == locationId && sl.IsActive);
+
+            if (!locationExists)
+                throw new ArgumentException("Storage location not found.");
+
+            var units = await _context.EquipmentUnits
+                .Include(eu => eu.EquipmentModel)
+                .Where(eu => eu.StorageLocationId == locationId && eu.IsActive)
+                .AsNoTracking()
+                .ToListAsync();
+
+            return units.Select(unit => new EquipmentUnitResponse
+            {
+                Id = unit.Id,
+                AssetTag = unit.AssetTag,
+                SerialNumber = unit.SerialNumber,
+                EquipmentModelId = unit.EquipmentModelId,
+                EquipmentModelName = unit.EquipmentModel.Name,
+                Status = unit.Status,
+                Condition = unit.Condition,
+                IsActive = unit.IsActive,
+                CreatedAt = unit.CreatedAt
+            });
+        }
+
         private static StorageLocationResponse MapToResponse(StorageLocation location)
         {
             return new StorageLocationResponse
