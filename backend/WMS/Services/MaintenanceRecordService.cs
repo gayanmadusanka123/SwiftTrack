@@ -9,10 +9,12 @@ namespace WMS.Services
     public class MaintenanceRecordService : IMaintenanceRecordService
     {
         private readonly WmsDbContext _context;
+        private readonly IKafkaProducer _kafkaProducer;
 
-        public MaintenanceRecordService(WmsDbContext context)
+        public MaintenanceRecordService(WmsDbContext context, IKafkaProducer kafkaProducer)
         {
             _context = context;
+            _kafkaProducer = kafkaProducer;
         }
 
         public async Task<IEnumerable<MaintenanceRecordResponse>> GetAllAsync()
@@ -94,6 +96,18 @@ namespace WMS.Services
 
             record.EquipmentUnit = unit;
 
+            // Publish Kafka event
+            await _kafkaProducer.PublishEquipmentEventAsync(
+                new EquipmentEvent
+                {
+                    EventType = "EquipmentMaintenanceStarted",
+                    EquipmentUnitId = unit.Id,
+                    AssetTag = unit.AssetTag,
+                    EquipmentModelId = unit.EquipmentModelId,
+                    Status = unit.Status.ToString(),
+                    Description = $"Maintenance started: {record.MaintenanceType}"
+                });
+
             return MapToResponse(record);
         }
 
@@ -125,6 +139,10 @@ namespace WMS.Services
             await using var transaction =
                 await _context.Database.BeginTransactionAsync();
 
+            bool maintenanceJustCompleted =
+                !record.CompletionDate.HasValue &&
+                request.CompletionDate.HasValue;
+
             record.MaintenanceType = request.MaintenanceType;
             record.Description = request.Description;
             record.StartDate = request.StartDate;
@@ -147,6 +165,20 @@ namespace WMS.Services
 
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
+
+            if (maintenanceJustCompleted)
+            {
+                await _kafkaProducer.PublishEquipmentEventAsync(
+                    new EquipmentEvent
+                    {
+                        EventType = "EquipmentMaintenanceCompleted",
+                        EquipmentUnitId = record.EquipmentUnit.Id,
+                        AssetTag = record.EquipmentUnit.AssetTag,
+                        EquipmentModelId = record.EquipmentUnit.EquipmentModelId,
+                        Status = record.EquipmentUnit.Status.ToString(),
+                        Description = "Maintenance completed. Equipment requires inspection."
+                    });
+            }
 
             return MapToResponse(record);
         }

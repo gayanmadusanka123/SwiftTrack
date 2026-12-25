@@ -9,10 +9,12 @@ namespace WMS.Services
     public class EquipmentUnitService : IEquipmentUnitService
     {
         private readonly WmsDbContext _context;
+        private readonly IKafkaProducer _kafkaProducer;
 
-        public EquipmentUnitService(WmsDbContext context)
+        public EquipmentUnitService(WmsDbContext context, IKafkaProducer kafkaProducer)
         {
             _context = context;
+            _kafkaProducer = kafkaProducer;
         }
 
         public async Task<List<EquipmentUnitResponse>> GetAllAsync()
@@ -63,6 +65,17 @@ namespace WMS.Services
 
             await _context.EquipmentUnits.AddAsync(equipmentUnit);
             await _context.SaveChangesAsync();
+
+            await _kafkaProducer.PublishEquipmentEventAsync(
+                new EquipmentEvent
+                {
+                    EventType = "EquipmentCreated",
+                    EquipmentUnitId = equipmentUnit.Id,
+                    AssetTag = equipmentUnit.AssetTag,
+                    EquipmentModelId = equipmentUnit.EquipmentModelId,
+                    Status = equipmentUnit.Status.ToString(),
+                    Description = "New equipment unit created."
+                });
 
             await _context.Entry(equipmentUnit)
                 .Reference(u => u.EquipmentModel)
