@@ -2,7 +2,12 @@ import { createBrowserRouter, Navigate} from 'react-router-dom'
 
 import AuthPage from '../features/auth/pages/AuthPage'
 import DashboardPage from '../features/dashboard/pages/DashboardPage'
-import AdminDashboardPage from '../features/admin/pages/AdminDashboardPage'
+import AdminOnlyRoute from '../features/wms/components/AdminOnlyRoute'
+import WmsLayout from '../features/wms/layout/WmsLayout'
+import WmsCategoriesPage from '../features/wms/pages/WmsCategoriesPage'
+import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
+import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
+import WmsModulePage from '../features/wms/pages/WmsModulePage'
 
 const router = createBrowserRouter([
     {
@@ -27,8 +32,43 @@ const router = createBrowserRouter([
     },
     {
         path: '/admin/dashboard',
-        element: <AdminDashboardPage />
-    }
+        element: <AdminOnlyRoute />,
+        children: [
+            {
+                element: <WmsLayout />,
+                children: [
+                    {
+                        index: true,
+                        element: <WmsDashboardPage />,
+                    },
+                    {
+                        path: 'categories',
+                        element: <WmsCategoriesPage />,
+                    },
+                    {
+                        path: 'models',
+                        element: <WmsEquipmentModelsPage />,
+                    },
+                    {
+                        path: ':moduleKey',
+                        element: <WmsModulePage />,
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        path: '/admin/wms',
+        element: <Navigate to="/admin/dashboard" replace />,
+    },
+    {
+        path: '/admin/wms/dashboard',
+        element: <Navigate to="/admin/dashboard" replace />,
+    },
+    {
+        path: '/admin/wms/*',
+        element: <Navigate to="/admin/dashboard" replace />,
+    },
 ])
 
 export default router
