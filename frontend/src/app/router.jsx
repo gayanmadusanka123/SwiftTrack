@@ -9,6 +9,7 @@ import WmsCameraSpecificationsPage from '../features/wms/pages/WmsCameraSpecific
 import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
 import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
 import WmsEquipmentUnitsPage from '../features/wms/pages/WmsEquipmentUnitsPage'
+import WmsInspectionsPage from '../features/wms/pages/WmsInspectionsPage'
 import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificationsPage'
 import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
@@ -68,6 +69,10 @@ const router = createBrowserRouter([
                     {
                         path: 'maintenance',
                         element: <WmsMaintenancePage />,
+                    },
+                    {
+                        path: 'inspections',
+                        element: <WmsInspectionsPage />,
                     },
                     {
                         path: ':moduleKey',
