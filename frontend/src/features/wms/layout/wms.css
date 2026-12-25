@@ -648,7 +648,8 @@
 .wms-row-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  white-space: nowrap;
 }
 
 .wms-action-button {
@@ -667,6 +668,119 @@
 
 .wms-action-button.danger {
   color: #ad4d44;
+}
+
+.wms-unit-heading {
+  align-items: flex-start;
+}
+
+.wms-unit-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wms-filter-field {
+  display: grid;
+  gap: 4px;
+  color: #74857d;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.wms-filter-field select {
+  max-width: 180px;
+  min-height: 34px;
+  padding: 0 25px 0 9px;
+  border: 1px solid #d5e3da;
+  border-radius: 7px;
+  color: #38564a;
+  background: #fff;
+  font: 10px 'DM Sans', sans-serif;
+}
+
+.wms-unit-view-toggle {
+  display: flex;
+  padding: 3px;
+  border: 1px solid #d5e3da;
+  border-radius: 7px;
+  background: #f3f8f4;
+}
+
+.wms-unit-view-toggle button {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  color: #74857d;
+  background: transparent;
+  font: 600 10px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+
+.wms-unit-view-toggle button.active {
+  color: #146340;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(18, 63, 48, .12);
+}
+
+.wms-detail-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.wms-detail-list > div {
+  display: grid;
+  grid-template-columns: minmax(110px, .7fr) 1.3fr;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid #edf3ee;
+  font-size: 11px;
+}
+
+.wms-detail-list > div:last-child {
+  border-bottom: 0;
+}
+
+.wms-detail-list dt {
+  color: #74857d;
+  font-weight: 600;
+}
+
+.wms-detail-list dd {
+  min-width: 0;
+  margin: 0;
+  color: #214335;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .wms-unit-heading {
+    flex-direction: column;
+  }
+
+  .wms-unit-toolbar {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 450px) {
+  .wms-unit-toolbar {
+    width: 100%;
+  }
+
+  .wms-filter-field {
+    min-width: calc(50% - 5px);
+    flex: 1;
+  }
+
+  .wms-filter-field select {
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .wms-sidebar-backdrop {

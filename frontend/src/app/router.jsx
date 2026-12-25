@@ -7,6 +7,7 @@ import WmsLayout from '../features/wms/layout/WmsLayout'
 import WmsCategoriesPage from '../features/wms/pages/WmsCategoriesPage'
 import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
 import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
+import WmsEquipmentUnitsPage from '../features/wms/pages/WmsEquipmentUnitsPage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 
 const router = createBrowserRouter([
@@ -48,6 +49,10 @@ const router = createBrowserRouter([
                     {
                         path: 'models',
                         element: <WmsEquipmentModelsPage />,
+                    },
+                    {
+                        path: 'units',
+                        element: <WmsEquipmentUnitsPage />,
                     },
                     {
                         path: ':moduleKey',
