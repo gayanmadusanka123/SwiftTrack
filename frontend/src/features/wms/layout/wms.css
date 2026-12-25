@@ -610,6 +610,17 @@
   font-size: 11px;
 }
 
+.wms-form-hint {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid #d5e9db;
+  border-radius: 7px;
+  color: #38564a;
+  background: #f3faf5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .wms-form input,
 .wms-form textarea,
 .wms-form select {

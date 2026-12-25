@@ -5,9 +5,11 @@ import DashboardPage from '../features/dashboard/pages/DashboardPage'
 import AdminOnlyRoute from '../features/wms/components/AdminOnlyRoute'
 import WmsLayout from '../features/wms/layout/WmsLayout'
 import WmsCategoriesPage from '../features/wms/pages/WmsCategoriesPage'
+import WmsCameraSpecificationsPage from '../features/wms/pages/WmsCameraSpecificationsPage'
 import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
 import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
 import WmsEquipmentUnitsPage from '../features/wms/pages/WmsEquipmentUnitsPage'
+import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificationsPage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 
 const router = createBrowserRouter([
@@ -53,6 +55,14 @@ const router = createBrowserRouter([
                     {
                         path: 'units',
                         element: <WmsEquipmentUnitsPage />,
+                    },
+                    {
+                        path: 'cameras',
+                        element: <WmsCameraSpecificationsPage />,
+                    },
+                    {
+                        path: 'lenses',
+                        element: <WmsLensSpecificationsPage />,
                     },
                     {
                         path: ':moduleKey',
