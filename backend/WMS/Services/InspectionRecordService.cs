@@ -9,10 +9,12 @@ namespace WMS.Services
     public class InspectionRecordService : IInspectionRecordService
     {
         private readonly WmsDbContext _context;
+        private readonly IKafkaProducer _kafkaProducer;
 
-        public InspectionRecordService(WmsDbContext context)
+        public InspectionRecordService(WmsDbContext context, IKafkaProducer kafkaProducer)
         {
             _context = context;
+            _kafkaProducer = kafkaProducer;
         }
 
         public async Task<IEnumerable<InspectionRecordResponse>> GetAllAsync()
@@ -95,6 +97,23 @@ namespace WMS.Services
             await transaction.CommitAsync();
 
             record.EquipmentUnit = unit;
+
+            await _kafkaProducer.PublishEquipmentEventAsync(
+                new EquipmentEvent
+                {
+                    EventType = result == "Passed"
+                        ? "EquipmentInspectionPassed"
+                        : "EquipmentInspectionFailed",
+
+                    EquipmentUnitId = unit.Id,
+                    AssetTag = unit.AssetTag,
+                    EquipmentModelId = unit.EquipmentModelId,
+                    Status = unit.Status.ToString(),
+
+                    Description = result == "Passed"
+                        ? "Inspection passed. Equipment is now available."
+                        : "Inspection failed. Equipment requires maintenance."
+                });
 
             return MapToResponse(record);
         }

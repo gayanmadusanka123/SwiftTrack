@@ -81,5 +81,12 @@ namespace WMS.Controllers
 
             return NoContent();
         }
+
+        [HttpGet("available")]
+        public async Task<IActionResult> GetAvailable()
+        {
+            var result = await _service.GetAvailableAsync();
+            return Ok(result);
+        }
     }
 }

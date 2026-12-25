@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WMS.Configuration;
 using WMS.Data;
 using WMS.Interfaces;
 using WMS.Services;
@@ -24,6 +25,9 @@ builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
 builder.Services.AddScoped<IUnitLocationService, UnitLocationService>();
 builder.Services.AddScoped<IMaintenanceRecordService, MaintenanceRecordService>();
 builder.Services.AddScoped<IInspectionRecordService, InspectionRecordService>();
+
+builder.Services.Configure<KafkaSettings>(builder.Configuration.GetSection("Kafka"));
+builder.Services.AddSingleton<IKafkaProducer, KafkaProducer>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

@@ -9,5 +9,6 @@ namespace WMS.Interfaces
         Task<EquipmentUnitResponse> CreateAsync(EquipmentUnitRequest request);
         Task<EquipmentUnitResponse?> UpdateAsync(int id, EquipmentUnitRequest request);
         Task<bool> DeleteAsync(int id);
+        Task<List<EquipmentUnitResponse>> GetAvailableAsync();
     }
 }
