@@ -14,6 +14,7 @@ import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificatio
 import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 import WmsStorageLocationsPage from '../features/wms/pages/WmsStorageLocationsPage'
+import BookingPage from '../features/bookings/pages/BookingPage'
 
 const router = createBrowserRouter([
     {
@@ -34,7 +35,7 @@ const router = createBrowserRouter([
     },
     {
         path: '/bookings',
-        element: <DashboardPage />
+        element: <BookingPage />
     },
     {
         path: '/admin/dashboard',

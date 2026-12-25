@@ -29,20 +29,36 @@ builder.Services.AddSingleton(
 builder.Services.AddHttpClient<IverificationClient, VerificationClient>(
     client =>
     {
-        client.BaseAddress = new Uri(builder.Configuration["ServiceUrls:VerificationService"] ?? "http://localhost:5006");
+        var serviceUrl = builder.Configuration["ServiceUrls:VerificationService"];
+        client.BaseAddress = new Uri(
+            string.IsNullOrWhiteSpace(serviceUrl) ? "http://localhost:5006" : serviceUrl);
     }
 );
 
 builder.Services.AddHttpClient<IInventoryClient, InventoryClient>(
     client =>
     {
-        client.BaseAddress = new Uri(builder.Configuration["ServiceUrls:InventoryService"] ?? "http://localhost:5002");
+        var serviceUrl = builder.Configuration["ServiceUrls:InventoryService"];
+        client.BaseAddress = new Uri(
+            string.IsNullOrWhiteSpace(serviceUrl) ? "http://localhost:5002" : serviceUrl);
     }
 );
+
+builder.Services.AddHttpClient("AuthService", client =>
+{
+    var authServiceUrl = builder.Configuration["ServiceUrls:AuthService"];
+    if (string.IsNullOrWhiteSpace(authServiceUrl))
+    {
+        authServiceUrl = "https://localhost:7111/";
+    }
+
+    client.BaseAddress = new Uri(authServiceUrl);
+});
 
 //Domain Services & CoreWCF Registration
 builder.Services.AddScoped<PricingCalculator>();
 builder.Services.AddTransient<BookingSoapService>();
+builder.Services.AddControllers();
 
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelMetadata();
@@ -78,5 +94,7 @@ app.UseServiceModel(
         serviceMetadataBehavior.HttpsGetEnabled = true;
         }
 );
+
+app.MapControllers();
 
 app.Run();

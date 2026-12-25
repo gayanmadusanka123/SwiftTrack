@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import LogoMark from "../../../shared/components/LogoMark";
 import "./DashboardPage.css";
 
@@ -87,10 +88,10 @@ function Icon({ name, size = 20 }) {
 }
 
 function DashboardPage() {
-  const [bookings, setBookings] = useState(initialBookings);
+  const navigate = useNavigate();
+  const bookings = initialBookings;
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const visibleBookings = useMemo(
     () =>
@@ -103,25 +104,6 @@ function DashboardPage() {
     [bookings, filter, search],
   );
 
-  const createBooking = (event) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const idNumber = 1049 + bookings.length - initialBookings.length;
-    setBookings((current) => [
-      {
-        id: `ST-${idNumber}`,
-        item: data.get("item"),
-        customer: data.get("customer"),
-        start: data.get("start"),
-        end: data.get("end"),
-        status: "Pending",
-        total: Number(data.get("total")) || 0,
-      },
-      ...current,
-    ]);
-    setIsModalOpen(false);
-  };
-
   return (
     <div className="booking-app">
       <aside className="booking-sidebar">
@@ -133,23 +115,23 @@ function DashboardPage() {
         </div>
 
         <nav className="booking-nav" aria-label="Main navigation">
-          <button>
+          <Link to="/dashboard">
             <Icon name="grid" />
             Overview
-          </button>
-          <button className="active">
+          </Link>
+          <Link className="active" to="/bookings">
             <Icon name="calendar" />
             Bookings<span className="nav-count">12</span>
-          </button>
-          <button>
+          </Link>
+          <button type="button">
             <Icon name="box" />
             Equipment
           </button>
-          <button>
+          <button type="button">
             <Icon name="users" />
             Customers
           </button>
-          <button>
+          <button type="button">
             <Icon name="chart" />
             Reports
           </button>
@@ -178,7 +160,7 @@ function DashboardPage() {
             </button>
             <button
               className="new-booking-button"
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => navigate("/bookings")}
             >
               <Icon name="plus" size={18} />
               New booking
@@ -341,76 +323,6 @@ function DashboardPage() {
         </section>
       </main>
 
-      {isModalOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) =>
-            event.target === event.currentTarget && setIsModalOpen(false)
-          }
-        >
-          <section
-            className="booking-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-title"
-          >
-            <div className="modal-heading">
-              <div>
-                <p className="page-kicker">NEW REQUEST</p>
-                <h2 id="modal-title">Create booking</h2>
-              </div>
-              <button onClick={() => setIsModalOpen(false)} aria-label="Close">
-                <Icon name="close" />
-              </button>
-            </div>
-            <form onSubmit={createBooking}>
-              <label>
-                Customer name
-                <input
-                  name="customer"
-                  placeholder="Enter customer name"
-                  required
-                />
-              </label>
-              <label>
-                Equipment
-                <input
-                  name="item"
-                  placeholder="Select or enter equipment"
-                  required
-                />
-              </label>
-              <div className="modal-row">
-                <label>
-                  Start date and time
-                  <input name="start" type="datetime-local" required />
-                </label>
-                <label>
-                  End date and time
-                  <input name="end" type="datetime-local" required />
-                </label>
-              </div>
-              <label>
-                Estimated total (LKR)
-                <input
-                  name="total"
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  required
-                />
-              </label>
-              <div className="modal-actions">
-                <button type="button" onClick={() => setIsModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit">Create booking</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

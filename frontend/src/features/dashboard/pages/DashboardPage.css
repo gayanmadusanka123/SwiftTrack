@@ -51,7 +51,8 @@
     gap: 5px;
 }
 
-.booking-nav button {
+.booking-nav button,
+.booking-nav a {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -65,13 +66,16 @@
     font: 600 13px 'DM Sans', sans-serif;
     text-align: left;
     cursor: pointer;
+    text-decoration: none;
 }
 
-.booking-nav button:hover {
+.booking-nav button:hover,
+.booking-nav a:hover {
     background: #f3f7f4;
 }
 
-.booking-nav button.active {
+.booking-nav button.active,
+.booking-nav a.active {
     color: #19704a;
     background: var(--green-100);
 }
@@ -671,17 +675,20 @@ tbody tr:hover {
         display: none;
     }
 
-    .booking-nav button {
+    .booking-nav button,
+    .booking-nav a {
         justify-content: center;
         width: 44px;
         padding: 0;
     }
 
-    .booking-nav button:not(.active) {
+    .booking-nav button:not(.active),
+    .booking-nav a:not(.active) {
         color: #9aa69f;
     }
 
-    .booking-nav button {
+    .booking-nav button,
+    .booking-nav a {
         font-size: 0;
     }
 
@@ -738,7 +745,8 @@ tbody tr:hover {
         gap: 2px;
     }
 
-    .booking-nav button {
+    .booking-nav button,
+    .booking-nav a {
         width: 100%;
         height: 48px;
         display: grid;
