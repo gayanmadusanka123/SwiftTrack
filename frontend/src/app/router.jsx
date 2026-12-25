@@ -10,6 +10,7 @@ import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
 import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
 import WmsEquipmentUnitsPage from '../features/wms/pages/WmsEquipmentUnitsPage'
 import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificationsPage'
+import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 
 const router = createBrowserRouter([
@@ -63,6 +64,10 @@ const router = createBrowserRouter([
                     {
                         path: 'lenses',
                         element: <WmsLensSpecificationsPage />,
+                    },
+                    {
+                        path: 'maintenance',
+                        element: <WmsMaintenancePage />,
                     },
                     {
                         path: ':moduleKey',
