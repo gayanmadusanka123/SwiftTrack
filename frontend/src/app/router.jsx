@@ -5,9 +5,15 @@ import DashboardPage from '../features/dashboard/pages/DashboardPage'
 import AdminOnlyRoute from '../features/wms/components/AdminOnlyRoute'
 import WmsLayout from '../features/wms/layout/WmsLayout'
 import WmsCategoriesPage from '../features/wms/pages/WmsCategoriesPage'
+import WmsCameraSpecificationsPage from '../features/wms/pages/WmsCameraSpecificationsPage'
 import WmsDashboardPage from '../features/wms/pages/WmsDashboardPage'
 import WmsEquipmentModelsPage from '../features/wms/pages/WmsEquipmentModelsPage'
+import WmsEquipmentUnitsPage from '../features/wms/pages/WmsEquipmentUnitsPage'
+import WmsInspectionsPage from '../features/wms/pages/WmsInspectionsPage'
+import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificationsPage'
+import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
+import WmsStorageLocationsPage from '../features/wms/pages/WmsStorageLocationsPage'
 
 const router = createBrowserRouter([
     {
@@ -48,6 +54,30 @@ const router = createBrowserRouter([
                     {
                         path: 'models',
                         element: <WmsEquipmentModelsPage />,
+                    },
+                    {
+                        path: 'units',
+                        element: <WmsEquipmentUnitsPage />,
+                    },
+                    {
+                        path: 'cameras',
+                        element: <WmsCameraSpecificationsPage />,
+                    },
+                    {
+                        path: 'lenses',
+                        element: <WmsLensSpecificationsPage />,
+                    },
+                    {
+                        path: 'maintenance',
+                        element: <WmsMaintenancePage />,
+                    },
+                    {
+                        path: 'inspections',
+                        element: <WmsInspectionsPage />,
+                    },
+                    {
+                        path: 'storage',
+                        element: <WmsStorageLocationsPage />,
                     },
                     {
                         path: ':moduleKey',
