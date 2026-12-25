@@ -100,8 +100,12 @@ export default function WmsEquipmentModelsPage() {
       setFormError('Model name and brand are required.')
       return
     }
-    if (!Number.isFinite(request.dailyRentalPrice) || request.dailyRentalPrice <= 0) {
-      setFormError('Daily rental price must be greater than zero.')
+    if (
+      !Number.isFinite(request.dailyRentalPrice) ||
+      request.dailyRentalPrice < 0.01 ||
+      request.dailyRentalPrice > 1000000
+    ) {
+      setFormError('Daily rental price must be between 0.01 and 1,000,000.')
       return
     }
     if (!Number.isInteger(request.equipmentCategoryId) || request.equipmentCategoryId <= 0) {
@@ -189,7 +193,7 @@ export default function WmsEquipmentModelsPage() {
           </button>
         </div>
       )}
-      {activeCategories.length === 0 && !isLoading && (
+      {activeCategories.length === 0 && !isLoading && !loadError && (
         <div className="wms-alert error" role="status">
           <span>Create an active category before adding an equipment model.</span>
         </div>
@@ -270,7 +274,6 @@ export default function WmsEquipmentModelsPage() {
               Model name
               <input
                 autoFocus
-                maxLength="150"
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 required
                 value={form.name}
@@ -279,7 +282,6 @@ export default function WmsEquipmentModelsPage() {
             <label>
               Brand
               <input
-                maxLength="100"
                 onChange={(event) => setForm({ ...form, brand: event.target.value })}
                 required
                 value={form.brand}
@@ -289,6 +291,7 @@ export default function WmsEquipmentModelsPage() {
               Daily rental price
               <input
                 min="0.01"
+                max="1000000"
                 onChange={(event) => setForm({ ...form, dailyRentalPrice: event.target.value })}
                 required
                 step="0.01"
