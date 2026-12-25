@@ -41,6 +41,7 @@ function AuthPage() {
 
         //save JWT token
         sessionStorage.setItem('accessToken', result.accessToken)
+        sessionStorage.setItem('userRoles', JSON.stringify(result.roles))
 
         if(result.roles.includes('Client')){
           navigate('/dashboard')
