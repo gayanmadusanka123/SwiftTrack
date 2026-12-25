@@ -780,6 +780,30 @@
   gap: 8px;
 }
 
+.wms-location-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wms-location-status {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.wms-location-status.active {
+  color: #237b55;
+  background: #e7f6ef;
+}
+
+.wms-location-status.inactive {
+  color: #7d7568;
+  background: #f2f0eb;
+}
+
 .wms-form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -820,6 +844,10 @@
   }
 
   .wms-maintenance-filters {
+    width: 100%;
+  }
+
+  .wms-location-tools {
     width: 100%;
   }
 

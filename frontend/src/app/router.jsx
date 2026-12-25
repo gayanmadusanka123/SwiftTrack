@@ -13,6 +13,7 @@ import WmsInspectionsPage from '../features/wms/pages/WmsInspectionsPage'
 import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificationsPage'
 import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
+import WmsStorageLocationsPage from '../features/wms/pages/WmsStorageLocationsPage'
 
 const router = createBrowserRouter([
     {
@@ -73,6 +74,10 @@ const router = createBrowserRouter([
                     {
                         path: 'inspections',
                         element: <WmsInspectionsPage />,
+                    },
+                    {
+                        path: 'storage',
+                        element: <WmsStorageLocationsPage />,
                     },
                     {
                         path: ':moduleKey',
