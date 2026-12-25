@@ -120,6 +120,20 @@ namespace WMS.Services
             return true;
         }
 
+        public async Task<List<EquipmentUnitResponse>> GetAvailableAsync()
+        {
+            var units = await _context.EquipmentUnits
+                .Include(u => u.EquipmentModel)
+                .AsNoTracking()
+                .Where(u =>
+                    u.IsActive &&
+                    u.Status == EquipmentUnitStatus.Available &&
+                    u.EquipmentModel.IsActive)
+                .ToListAsync();
+
+            return units.Select(MapToResponse).ToList();
+        }
+
         private static EquipmentUnitResponse MapToResponse(EquipmentUnit unit)
         {
             return new EquipmentUnitResponse
