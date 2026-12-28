@@ -49,6 +49,7 @@ namespace WMS.Services
                 Name = request.Name.Trim(),
                 Brand = request.Brand.Trim(),
                 DailyRentalPrice = request.DailyRentalPrice,
+                DepositAmount = request.DepositAmount,
                 EquipmentCategoryId = request.EquipmentCategoryId,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
@@ -81,6 +82,7 @@ namespace WMS.Services
             equipmentModel.Name = request.Name.Trim();
             equipmentModel.Brand = request.Brand.Trim();
             equipmentModel.DailyRentalPrice = request.DailyRentalPrice;
+            equipmentModel.DepositAmount = request.DepositAmount;
             equipmentModel.EquipmentCategoryId = request.EquipmentCategoryId;
 
             await _context.SaveChangesAsync();
@@ -115,6 +117,7 @@ namespace WMS.Services
                 Name = model.Name,
                 Brand = model.Brand,
                 DailyRentalPrice = model.DailyRentalPrice,
+                DepositAmount = model.DepositAmount,
                 EquipmentCategoryId = model.EquipmentCategoryId,
                 CategoryName = model.EquipmentCategory.Name,
                 IsActive = model.IsActive,

@@ -36,7 +36,7 @@ public class CreateBookingRequest
 public class BookingItemRequestDto
 {
     [DataMember(IsRequired = true, Order = 1)]
-    public Guid EquipmentUnitId {get; set;}
+    public int EquipmentUnitId {get; set;}
 
     [DataMember(IsRequired = true, Order = 2)]
     public decimal DailyRentalRates {get; set;}
@@ -45,5 +45,4 @@ public class BookingItemRequestDto
     public decimal DepositAmount {get; set;}
     
 }
-
 

@@ -14,6 +14,7 @@ const emptyModel = {
   name: '',
   brand: '',
   dailyRentalPrice: '',
+  depositAmount: '0',
   equipmentCategoryId: '',
 }
 
@@ -80,6 +81,7 @@ export default function WmsEquipmentModelsPage() {
       name: model.name || '',
       brand: model.brand || '',
       dailyRentalPrice: String(model.dailyRentalPrice ?? ''),
+      depositAmount: String(model.depositAmount ?? 0),
       equipmentCategoryId: String(model.equipmentCategoryId ?? ''),
     })
     setFormError('')
@@ -93,6 +95,7 @@ export default function WmsEquipmentModelsPage() {
       name: form.name.trim(),
       brand: form.brand.trim(),
       dailyRentalPrice: Number(form.dailyRentalPrice),
+      depositAmount: Number(form.depositAmount),
       equipmentCategoryId: Number(form.equipmentCategoryId),
     }
 
@@ -106,6 +109,14 @@ export default function WmsEquipmentModelsPage() {
       request.dailyRentalPrice > 1000000
     ) {
       setFormError('Daily rental price must be between 0.01 and 1,000,000.')
+      return
+    }
+    if (
+      !Number.isFinite(request.depositAmount) ||
+      request.depositAmount < 0 ||
+      request.depositAmount > 1000000
+    ) {
+      setFormError('Deposit amount must be between 0 and 1,000,000.')
       return
     }
     if (!Number.isInteger(request.equipmentCategoryId) || request.equipmentCategoryId <= 0) {
@@ -232,6 +243,11 @@ export default function WmsEquipmentModelsPage() {
                 render: (model) => formatPrice(model.dailyRentalPrice),
               },
               {
+                key: 'depositAmount',
+                label: 'Refundable deposit',
+                render: (model) => formatPrice(model.depositAmount),
+              },
+              {
                 key: 'actions',
                 label: 'Actions',
                 render: (model) => (
@@ -297,6 +313,18 @@ export default function WmsEquipmentModelsPage() {
                 step="0.01"
                 type="number"
                 value={form.dailyRentalPrice}
+              />
+            </label>
+            <label>
+              Refundable deposit
+              <input
+                min="0"
+                max="1000000"
+                onChange={(event) => setForm({ ...form, depositAmount: event.target.value })}
+                required
+                step="0.01"
+                type="number"
+                value={form.depositAmount}
               />
             </label>
             <label>

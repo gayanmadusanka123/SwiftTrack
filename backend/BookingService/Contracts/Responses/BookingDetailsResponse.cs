@@ -70,7 +70,7 @@ public class BookingItemResponseDto
     public Guid BookingItemId { get; set; }
 
     [DataMember(Order = 2)]
-    public Guid EquipmentUnitId { get; set; }
+    public int? EquipmentUnitId { get; set; }
 
     [DataMember(Order = 3)]
     public decimal DailyRentalRates { get; set; }
@@ -80,5 +80,8 @@ public class BookingItemResponseDto
 
     [DataMember(Order = 5)]
     public decimal DepositAmount { get; set; }
+
+    [DataMember(Order = 6, EmitDefaultValue = false)]
+    public Guid? LegacyEquipmentUnitId { get; set; }
 
 }

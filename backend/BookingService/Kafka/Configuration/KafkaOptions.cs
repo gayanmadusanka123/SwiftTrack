@@ -18,11 +18,11 @@ public class KafkaOptions
 
 public class KafkaTopics
 {
-    public string BookingEvents {get; set;} = "swifttrack.booking.payment";
+    public string BookingEvents {get; set;} = "swifttrack.booking.events";
     public string PaymentSucceeded {get; set;} = "swifttrack.payment.succeeded";
 
     public string PaymentFailed {get; set;} = "swifttrack.payment.failed";
 
-    public string ReservedExpired {get; set;} = "swittrack.inventory.reservation.expired";
+    public string ReservedExpired {get; set;} = "swifttrack.inventory.reservation-expired";
 
 }

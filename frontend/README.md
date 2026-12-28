@@ -9,7 +9,9 @@ features can be added without coupling them to the authentication flow.
 src/
 ├── app/                  # Application composition and root-level setup
 ├── features/
-│   └── auth/             # Login and signup pages/components
+│   ├── auth/             # Login and signup pages/components
+│   ├── bookings/         # Equipment browsing and booking request flow
+│   └── dashboard/        # Booking operations overview
 ├── shared/
 │   ├── components/       # Reusable UI components
 │   ├── hooks/            # Reusable React hooks
@@ -23,6 +25,13 @@ src/
 Future modules such as `features/orders`, `features/customers`, and
 `features/inventory` should keep their pages, components, hooks, and services
 inside their own feature folder. Cross-feature code belongs in `shared/`.
+
+The booking page is available at `/bookings`. It submits booking requests to
+the BookingService REST adapter through the API gateway; the adapter validates
+the signed-in customer with AuthService and delegates booking, pricing, and
+eligibility checks to the existing booking domain service. The displayed gear
+and rates are sample catalog data because live inventory lookup and reservation
+are not implemented yet.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

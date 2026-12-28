@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using BookingService.ConnectedServices.Interfaces;
 using BookingService.Kafka.Event;
 using BookingService.Model;
 using BookingService.Model.Entity;
@@ -13,11 +14,16 @@ public class PaymentSucceededConsumer
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<PaymentSucceededConsumer> _logger;
+    private readonly IInventoryClient _inventoryClient;
 
-    public PaymentSucceededConsumer(IServiceScopeFactory scopeFactory, ILogger<PaymentSucceededConsumer> logger)
+    public PaymentSucceededConsumer(
+        IServiceScopeFactory scopeFactory,
+        ILogger<PaymentSucceededConsumer> logger,
+        IInventoryClient inventoryClient)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _inventoryClient = inventoryClient;
     }
 
     public async Task HandleAsync(PaymentSucceededIntegrationEvent message, CancellationToken stoppingToken)
@@ -39,6 +45,10 @@ public class PaymentSucceededConsumer
             _logger.LogWarning("Invalid status transition feom {Old} to confirmed for booking {Id}",booking.Status,booking.BookingId);
             return;
         }
+
+        await _inventoryClient.ConfirmReservationAsync(
+            booking.BookingId,
+            stoppingToken);
 
         string oldStatus = booking.Status;
         booking.Status = BookingStatuses.Confirmed;

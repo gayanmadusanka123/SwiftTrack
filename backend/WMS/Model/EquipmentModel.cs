@@ -8,6 +8,7 @@ namespace WMS.Model
         public string Name { get; set; } = string.Empty;
         public string Brand { get; set; } = string.Empty;
         [Precision(18, 2)]public decimal DailyRentalPrice { get; set; } 
+        [Precision(18, 2)]public decimal DepositAmount { get; set; }
         public int EquipmentCategoryId { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

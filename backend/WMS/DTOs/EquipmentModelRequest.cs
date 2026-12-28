@@ -14,6 +14,9 @@ namespace WMS.DTOs
         [Range(0.01, 1000000)]
         public decimal DailyRentalPrice { get; set; }
 
+        [Range(0, 1000000)]
+        public decimal DepositAmount { get; set; }
+
         [Required]
         public int EquipmentCategoryId { get; set; }
     }

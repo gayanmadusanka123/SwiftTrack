@@ -25,9 +25,11 @@ builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
 builder.Services.AddScoped<IUnitLocationService, UnitLocationService>();
 builder.Services.AddScoped<IMaintenanceRecordService, MaintenanceRecordService>();
 builder.Services.AddScoped<IInspectionRecordService, InspectionRecordService>();
+builder.Services.AddScoped<IEquipmentReservationService, EquipmentReservationService>();
 
 builder.Services.Configure<KafkaSettings>(builder.Configuration.GetSection("Kafka"));
 builder.Services.AddSingleton<IKafkaProducer, KafkaProducer>();
+builder.Services.AddHostedService<ReservationExpiryWorker>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
