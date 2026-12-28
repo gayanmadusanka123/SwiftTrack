@@ -9,6 +9,10 @@ namespace WMS.DTOs
         public string? SerialNumber { get; set; }
         public int EquipmentModelId { get; set; }
         public string EquipmentModelName { get; set; } = string.Empty;
+        public string Brand { get; set; } = string.Empty;
+        public string CategoryName { get; set; } = string.Empty;
+        public decimal DailyRentalPrice { get; set; }
+        public decimal DepositAmount { get; set; }
         public EquipmentUnitStatus Status { get; set; }
         public string Condition { get; set; } = string.Empty;
         public string? Notes { get; set; }

@@ -1,0 +1,64 @@
+@PaymentService_HostAddress = http://localhost:7080
+@ApiGateway_HostAddress = http://localhost:5009
+@AccessToken = replace-with-a-valid-access-token
+@BookingId = 00000000-0000-0000-0000-000000000000
+@PaymentId = 00000000-0000-0000-0000-000000000000
+
+### Start a two-stage advance checkout; deposits and delivery fees are also due now
+POST {{ApiGateway_HostAddress}}/api/payments/checkout
+Authorization: Bearer {{AccessToken}}
+Content-Type: application/json
+
+{
+  "bookingId": "{{BookingId}}",
+  "plan": "TwoStage"
+}
+
+### Choose the one-stage plan to pay the whole booking amount now
+POST {{ApiGateway_HostAddress}}/api/payments/checkout
+Authorization: Bearer {{AccessToken}}
+Content-Type: application/json
+
+{
+  "bookingId": "{{BookingId}}",
+  "plan": "OneStage"
+}
+
+### Get payments for a booking owned by the authenticated customer
+GET {{ApiGateway_HostAddress}}/api/payments/booking/{{BookingId}}
+Authorization: Bearer {{AccessToken}}
+
+### Check remaining balance eligibility after the booking is returned
+GET {{ApiGateway_HostAddress}}/api/payments/booking/{{BookingId}}/balance
+Authorization: Bearer {{AccessToken}}
+
+### Start checkout for a two-stage balance after return
+POST {{ApiGateway_HostAddress}}/api/payments/booking/{{BookingId}}/balance
+Authorization: Bearer {{AccessToken}}
+
+### Provider webhook signature format: sha256=<hex HMAC-SHA256 of the exact request body>
+### Do not call this example without signing the body using Payment:WebhookSecret.
+POST {{PaymentService_HostAddress}}/api/payments/webhook
+Content-Type: application/json
+X-Payment-Signature: sha256=replace-with-a-valid-signature
+
+{
+  "eventId": "00000000-0000-0000-0000-000000000001",
+  "paymentId": "00000000-0000-0000-0000-000000000002",
+  "providerReference": "sandbox-checkout-00000000000000000000000000000002",
+  "status": "Succeeded",
+  "amount": 1000.00,
+  "currency": "LKR",
+  "occurredAtUtc": "2026-01-01T00:00:00Z"
+}
+
+### Financial administrator: refund a captured non-deposit payment allocation
+POST {{ApiGateway_HostAddress}}/api/payments/refunds
+Authorization: Bearer {{AccessToken}}
+Content-Type: application/json
+
+{
+  "paymentId": "{{PaymentId}}",
+  "amount": 100.00,
+  "reason": "Customer cancellation approved"
+}

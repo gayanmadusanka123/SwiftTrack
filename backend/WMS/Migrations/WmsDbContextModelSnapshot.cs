@@ -93,6 +93,10 @@ namespace WMS.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("DepositAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("EquipmentCategoryId")
                         .HasColumnType("int");
 
@@ -108,6 +112,49 @@ namespace WMS.Migrations
                     b.HasIndex("EquipmentCategoryId");
 
                     b.ToTable("EquipmentModels");
+                });
+
+            modelBuilder.Entity("WMS.Model.EquipmentReservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EquipmentUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ExpirationEventPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "EquipmentUnitId")
+                        .IsUnique();
+
+                    b.HasIndex("EquipmentUnitId", "Status", "StartTime", "EndTime");
+
+                    b.ToTable("EquipmentReservations");
                 });
 
             modelBuilder.Entity("WMS.Model.EquipmentUnit", b =>
@@ -349,6 +396,17 @@ namespace WMS.Migrations
                         .IsRequired();
 
                     b.Navigation("EquipmentCategory");
+                });
+
+            modelBuilder.Entity("WMS.Model.EquipmentReservation", b =>
+                {
+                    b.HasOne("WMS.Model.EquipmentUnit", "EquipmentUnit")
+                        .WithMany()
+                        .HasForeignKey("EquipmentUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EquipmentUnit");
                 });
 
             modelBuilder.Entity("WMS.Model.EquipmentUnit", b =>

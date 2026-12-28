@@ -18,6 +18,7 @@ namespace WMS.Data
         public DbSet<UnitLocationHistory> UnitLocationHistories { get; set; }
         public DbSet<MaintenanceRecord> MaintenanceRecords { get; set; }
         public DbSet<InspectionRecord> InspectionRecords { get; set; }
+        public DbSet<EquipmentReservation> EquipmentReservations { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -77,6 +78,29 @@ namespace WMS.Data
                 .WithMany(eu => eu.InspectionRecords)
                 .HasForeignKey(i => i.EquipmentUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<EquipmentReservation>()
+                .HasOne(reservation => reservation.EquipmentUnit)
+                .WithMany()
+                .HasForeignKey(reservation => reservation.EquipmentUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<EquipmentReservation>()
+                .HasIndex(reservation => new
+                {
+                    reservation.BookingId,
+                    reservation.EquipmentUnitId
+                })
+                .IsUnique();
+
+            modelBuilder.Entity<EquipmentReservation>()
+                .HasIndex(reservation => new
+                {
+                    reservation.EquipmentUnitId,
+                    reservation.Status,
+                    reservation.StartTime,
+                    reservation.EndTime
+                });
         }
     }
 }

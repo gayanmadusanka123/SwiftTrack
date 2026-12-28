@@ -21,6 +21,7 @@ namespace WMS.Services
         {
             var units = await _context.EquipmentUnits
                 .Include(u => u.EquipmentModel)
+                    .ThenInclude(model => model.EquipmentCategory)
                 .AsNoTracking() //for read only queries
                 .Where(u => u.IsActive)
                 .ToListAsync();
@@ -32,6 +33,7 @@ namespace WMS.Services
         {
             var unit = await _context.EquipmentUnits
                 .Include(u => u.EquipmentModel)
+                    .ThenInclude(model => model.EquipmentCategory)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == id && u.IsActive);
 
@@ -80,6 +82,9 @@ namespace WMS.Services
             await _context.Entry(equipmentUnit)
                 .Reference(u => u.EquipmentModel)
                 .LoadAsync();
+            await _context.Entry(equipmentUnit.EquipmentModel)
+                .Reference(model => model.EquipmentCategory)
+                .LoadAsync();
 
             return MapToResponse(equipmentUnit);
         }
@@ -114,6 +119,9 @@ namespace WMS.Services
             await _context.Entry(equipmentUnit)
                 .Reference(e => e.EquipmentModel)
                 .LoadAsync();
+            await _context.Entry(equipmentUnit.EquipmentModel)
+                .Reference(model => model.EquipmentCategory)
+                .LoadAsync();
 
             return MapToResponse(equipmentUnit);
         }
@@ -137,6 +145,7 @@ namespace WMS.Services
         {
             var units = await _context.EquipmentUnits
                 .Include(u => u.EquipmentModel)
+                    .ThenInclude(model => model.EquipmentCategory)
                 .AsNoTracking()
                 .Where(u =>
                     u.IsActive &&
@@ -156,6 +165,10 @@ namespace WMS.Services
                 SerialNumber = unit.SerialNumber,
                 EquipmentModelId = unit.EquipmentModelId,
                 EquipmentModelName = unit.EquipmentModel.Name,
+                Brand = unit.EquipmentModel.Brand,
+                CategoryName = unit.EquipmentModel.EquipmentCategory?.Name ?? string.Empty,
+                DailyRentalPrice = unit.EquipmentModel.DailyRentalPrice,
+                DepositAmount = unit.EquipmentModel.DepositAmount,
                 Status = unit.Status,
                 Condition = unit.Condition,
                 Notes = unit.Notes,

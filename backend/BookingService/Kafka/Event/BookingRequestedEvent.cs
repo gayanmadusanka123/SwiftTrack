@@ -9,5 +9,5 @@ public record BookingRequestedEvent(
     DateTime StartTime,
     DateTime EndTime,
     decimal TotalDue,
-    List<Guid> EquipmentUnitIds,
+    List<int> EquipmentUnitIds,
     DateTime OccurredAt);

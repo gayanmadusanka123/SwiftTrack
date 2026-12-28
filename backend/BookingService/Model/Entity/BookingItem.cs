@@ -8,7 +8,9 @@ public class BookingItem
 
     public Guid BookingId {get; set;}
 
-    public Guid EquipmentUnitId {get; set;}
+    public int? EquipmentUnitId {get; set;}
+
+    public Guid? LegacyEquipmentUnitId { get; set; }
 
     public decimal DailyRate {get; set;}
 

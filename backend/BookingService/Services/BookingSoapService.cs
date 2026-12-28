@@ -131,7 +131,12 @@ public class BookingSoapService : IBookingSoapService
         var bookingId = Guid.NewGuid();
         var unitIds = request.Items.Select(x => x.EquipmentUnitId).ToList();
 
-        var (reserved, reservedError) = await _inventoryClient.ReservedUnitsAtomicalyAsync(bookingId, unitIds, request.StartTime, request.EndTime);
+        var (reserved, reservedError, inventoryUnits) =
+            await _inventoryClient.ReserveUnitsAtomicallyAsync(
+                bookingId,
+                unitIds,
+                request.StartTime,
+                request.EndTime);
 
         if (!reserved)
         {
@@ -142,6 +147,25 @@ public class BookingSoapService : IBookingSoapService
                 ErrorMessage = reservedError ?? "Selected items are reserved"
             };
 
+        }
+
+        var inventoryById = inventoryUnits.ToDictionary(unit => unit.Id);
+        if (unitIds.Any(unitId => !inventoryById.ContainsKey(unitId)))
+        {
+            await _inventoryClient.ReleaseReservationAsync(bookingId);
+            return new BookingResponse
+            {
+                Success = false,
+                Status = BookingStatuses.Rejected,
+                ErrorMessage = "Inventory returned an incomplete reservation. Please try again."
+            };
+        }
+
+        foreach (var item in request.Items)
+        {
+            var inventoryUnit = inventoryById[item.EquipmentUnitId];
+            item.DailyRentalRates = inventoryUnit.DailyRentalPrice;
+            item.DepositAmount = inventoryUnit.DepositAmount;
         }
 
         //calculate the price
@@ -297,6 +321,7 @@ public class BookingSoapService : IBookingSoapService
             {
                 BookingItemId = i.BookingItemId,
                 EquipmentUnitId = i.EquipmentUnitId,
+                LegacyEquipmentUnitId = i.LegacyEquipmentUnitId,
                 DailyRentalRates = i.DailyRate,
                 RentalAmount = i.RentalAmount,
                 DepositAmount = i.DepositAmount
@@ -304,4 +329,3 @@ public class BookingSoapService : IBookingSoapService
         };
     }
 }
-

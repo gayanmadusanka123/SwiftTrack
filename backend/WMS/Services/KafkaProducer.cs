@@ -61,6 +61,35 @@ namespace WMS.Services
             }
         }
 
+        public async Task PublishReservationExpiredAsync(
+            ReservationExpiredEvent reservationExpiredEvent)
+        {
+            var message = new Message<string, string>
+            {
+                Key = reservationExpiredEvent.BookingId.ToString(),
+                Value = JsonSerializer.Serialize(reservationExpiredEvent)
+            };
+
+            try
+            {
+                await _producer.ProduceAsync(
+                    _settings.ReservationExpiredTopic,
+                    message);
+
+                _logger.LogInformation(
+                    "Published reservation expiry for booking {BookingId}",
+                    reservationExpiredEvent.BookingId);
+            }
+            catch (ProduceException<string, string> ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Failed to publish reservation expiry for booking {BookingId}",
+                    reservationExpiredEvent.BookingId);
+                throw;
+            }
+        }
+
         public void Dispose()
         {
             _producer.Flush(TimeSpan.FromSeconds(10));

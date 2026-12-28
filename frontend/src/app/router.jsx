@@ -15,6 +15,7 @@ import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 import WmsStorageLocationsPage from '../features/wms/pages/WmsStorageLocationsPage'
 import BookingPage from '../features/bookings/pages/BookingPage'
+import PaymentPage from '../features/bookings/pages/PaymentPage'
 
 const router = createBrowserRouter([
     {
@@ -36,6 +37,10 @@ const router = createBrowserRouter([
     {
         path: '/bookings',
         element: <BookingPage />
+    },
+    {
+        path: '/payments',
+        element: <PaymentPage />
     },
     {
         path: '/admin/dashboard',

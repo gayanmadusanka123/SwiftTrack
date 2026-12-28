@@ -81,7 +81,10 @@ namespace BookingService.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<Guid>("EquipmentUnitId")
+                    b.Property<int?>("EquipmentUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("LegacyEquipmentUnitId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("RentalAmount")

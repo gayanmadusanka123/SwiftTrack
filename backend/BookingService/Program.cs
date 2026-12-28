@@ -40,7 +40,9 @@ builder.Services.AddHttpClient<IInventoryClient, InventoryClient>(
     {
         var serviceUrl = builder.Configuration["ServiceUrls:InventoryService"];
         client.BaseAddress = new Uri(
-            string.IsNullOrWhiteSpace(serviceUrl) ? "http://localhost:5002" : serviceUrl);
+            string.IsNullOrWhiteSpace(serviceUrl)
+                ? "http://localhost:5277/"
+                : serviceUrl);
     }
 );
 
