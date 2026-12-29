@@ -259,7 +259,7 @@ namespace BookingService.Saga
             {
                 OutBoxMasaageId = requestEvent.EventId,
                 EventType = nameof(BookingRequestedEvent),
-                Payload = JsonSerializer.Serialize(request)
+                Payload = JsonSerializer.Serialize(requestEvent)
             });
 
             await _dbContext.SaveChangesAsync();
