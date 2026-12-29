@@ -9,5 +9,6 @@
         public DateTime CreatedAtUtc { get; set; }
         public DateTime UpdatedAtUtc { get; set; }
         public string? FailureReason { get; set; }
+        public string? RequestPayload { get; set; }
     }
 }

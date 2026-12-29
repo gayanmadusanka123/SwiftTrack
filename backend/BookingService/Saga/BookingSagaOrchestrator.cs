@@ -17,24 +17,28 @@ namespace BookingService.Saga
         private readonly IverificationClient _verificationClient;
         private readonly IInventoryClient _inventoryClient;
         private readonly ILogger<BookingSagaOrchestrator> _logger;
+        private readonly BookingReservationFinalizer _reservationFinalizer;
 
         public BookingSagaOrchestrator(
             BookingDbContext dbContext,
             PricingCalculator pricingCalculator,
             IverificationClient verificationClient,
             IInventoryClient inventoryClient,
-            ILogger<BookingSagaOrchestrator> logger)
+            BookingReservationFinalizer reservationFinalizer,
+            ILogger<BookingSagaOrchestrator> logger
+            )
         {
             _dbContext = dbContext;
             _pricingCalculator = pricingCalculator;
             _verificationClient = verificationClient;
             _inventoryClient = inventoryClient;
+            _reservationFinalizer = reservationFinalizer;
             _logger = logger;
         }
 
         public async Task<BookingResponse> StartBookingAsync(CreateBookingRequest request)
         {
-            if(request.EndTime <= request.StartTime)
+            if (request.EndTime <= request.StartTime)
             {
                 return Failure("End time must be later than start time.");
             }
@@ -105,7 +109,8 @@ namespace BookingService.Saga
                 BookingId = bookingId,
                 Status = BookingSagaStatus.Started,
                 CreatedAtUtc = now,
-                UpdatedAtUtc = now
+                UpdatedAtUtc = now,
+                RequestPayload = JsonSerializer.Serialize(request)
             };
 
             await using (var transaction = await _dbContext.Database.BeginTransactionAsync())
@@ -153,13 +158,13 @@ namespace BookingService.Saga
 
                 var inventoryById = inventoryUnits.ToDictionary(x => x.Id);
 
-                if(inventoryById.Count != unitIds.Count || 
+                if (inventoryById.Count != unitIds.Count ||
                     unitIds.Any(id => !inventoryById.ContainsKey(id)))
                 {
                     throw new InvalidDataException("WMS returned an incomplete reservation.");
                 }
             }
-            catch(Exception exception)
+            catch (Exception exception)
             {
                 _logger.LogError(
                     exception,
@@ -178,108 +183,11 @@ namespace BookingService.Saga
                     bookingId);
             }
 
-            //calculate booking prices with wms prices
-            var inventoryByUnitId = inventoryUnits.ToDictionary(x => x.Id);
-
-            foreach (var item in request.Items)
-            {
-                var inventoryUnit = inventoryByUnitId[item.EquipmentUnitId];
-
-                item.DailyRentalRates = inventoryUnit.DailyRentalPrice;
-                item.DepositAmount = inventoryUnit.DepositAmount;
-            }
-
-            foreach (var bookingItem in booking.Items)
-            {
-                var inventoryUnit = inventoryByUnitId[bookingItem.EquipmentUnitId!.Value];
-
-                bookingItem.DailyRate = inventoryUnit.DailyRentalPrice;
-                bookingItem.DepositAmount = inventoryUnit.DepositAmount;
-            }
-
-            var priceCalc = _pricingCalculator.Calculate(request);
-
-            foreach (var bookingItem in booking.Items)
-            {
-                bookingItem.RentalAmount = bookingItem.DailyRate * priceCalc.Billabledays;
-            }
-
-            booking.Price = new BookingPrice
-            {
-                BookingId = bookingId,
-                Currency = "LKR",
-                RentalSubTotal = priceCalc.RentalSubTotal,
-                AdvancedPercent = priceCalc.AdvancePrecent,
-                AdvancedAmount = priceCalc.AdvanceAmount,
-                DepositTotal = priceCalc.DepositTotal,
-                DeliveryFee = priceCalc.DeliveryFee,
-                Discount = priceCalc.Discount,
-                TotalDue = priceCalc.TotalDueAtBooking
-            };
-
-            booking.Policy = new BookingPolicy
-            {
-                BookingId = bookingId,
-                FreeCancellationWindowHour = 24,
-                LateFeePerHour = 500.0m,
-                GracePeriodInMinute = 60,
-                Terms = "{\"AdvanceRefundableBeforeWindow\":true}"
-            };
-
-            //booking to pending payment
-            booking.Status = BookingStatuses.PendingPayment;
-
-            booking.StatusHistory.Add(new BookingStatusHistory
-            {
-                HistoryId = Guid.NewGuid(),
-                BookingId = bookingId,
-                PreviousStatus = BookingStatuses.Pending,
-                NewStatus = BookingStatuses.PendingPayment,
-                ChangedBy = request.CustomerUserId,
-                ChangedAt = DateTime.UtcNow,
-                Reason = "Equipment successfully reserved by WMS."
-            });
-
-            saga.Status = BookingSagaStatus.AwaitingPayment;
-            saga.UpdatedAtUtc = DateTime.UtcNow;
-
-            //Ppblish BookingRequestedEvent through the outbox
-            var requestEvent = new BookingRequestedEvent(
-                Guid.NewGuid(),
-                bookingId,
-                request.CustomerUserId,
-                request.StartTime,
-                request.EndTime,
-                priceCalc.TotalDueAtBooking,
-                unitIds,
-                DateTime.UtcNow
-            );
-
-            _dbContext.OutBoxMasaages.Add(new OutBoxMasaages
-            {
-                OutBoxMasaageId = requestEvent.EventId,
-                EventType = nameof(BookingRequestedEvent),
-                Payload = JsonSerializer.Serialize(requestEvent)
-            });
-
-            await _dbContext.SaveChangesAsync();
-
-            _logger.LogInformation(
-                "Booking Saga {SagaId} is awaiting payment for booking {BookingId}.",
-                saga.SagaId,
-                bookingId);
-
-            return new BookingResponse
-            {
-                Success = true,
-                BookingId = bookingId,
-                Status = booking.Status,
-                RentalSubTotal = priceCalc.RentalSubTotal,
-                AdvanceAmount = priceCalc.AdvanceAmount,
-                DepositTotal = priceCalc.DepositTotal,
-                DeliveryFee = priceCalc.DeliveryFee,
-                TotalDue = priceCalc.TotalDueAtBooking
-            };
+            return await _reservationFinalizer.FinalizeAsync(
+                booking,
+                saga,
+                request,
+                inventoryUnits);
         }
 
         private async Task RejectBookingAsync(

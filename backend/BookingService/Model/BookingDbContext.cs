@@ -42,7 +42,10 @@ public class BookingDbContext : DbContext
                 .HasMaxLength(50)
                 .IsRequired();
 
+
             entity.Property(x => x.FailureReason).HasMaxLength(1000);
+
+            entity.Property(x => x.RequestPayload).HasColumnType("nvarchar(max)");
 
             entity.HasIndex(x => x.BookingId).IsUnique();
 
