@@ -1,15 +1,21 @@
-using System;
-using System.Text.Json;
 using BookingService.ConnectedServices.Interfaces;
 using BookingService.Kafka.Event;
 using BookingService.Model;
 using BookingService.Model.Entity;
+using BookingService.Saga;
 using BookingService.Services;
+using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Text.Json;
 
 namespace BookingService.Kafka.Consumer;
 
-public record PaymentSucceededIntegrationEvent(Guid EventId, Guid BookingId, Guid PaymentId, decimal AmountPaid);
+public record PaymentSucceededIntegrationEvent(
+    Guid EventId, 
+    Guid BookingId, 
+    Guid PaymentId, 
+    decimal AmountPaid);
 public class PaymentSucceededConsumer
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -26,30 +32,83 @@ public class PaymentSucceededConsumer
         _inventoryClient = inventoryClient;
     }
 
-    public async Task HandleAsync(PaymentSucceededIntegrationEvent message, CancellationToken stoppingToken)
+    public async Task HandleAsync(
+        PaymentSucceededIntegrationEvent message, 
+        CancellationToken stoppingToken)
     {
         using var scope = _scopeFactory.CreateScope();
+
         var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
 
-        var booking = await db.Bookings.FirstOrDefaultAsync(b => b.BookingId == message.BookingId,stoppingToken);
+        var booking = await db.Bookings
+            .FirstOrDefaultAsync(b => b.BookingId == message.BookingId,stoppingToken);
 
-        if(booking == null) return;
-
-        if(booking.Status == BookingStatuses.Confirmed)
+        if(booking == null)
         {
-            _logger.LogInformation("items already booked");
-            return;
-        }
-        if (!BookingStatusTransition.CanTransition(booking.Status, BookingStatuses.Confirmed))
-        {
-            _logger.LogWarning("Invalid status transition feom {Old} to confirmed for booking {Id}",booking.Status,booking.BookingId);
+            _logger.LogWarning(
+                "Booking {BookingId} not found for successful payment.",
+                message.BookingId);
             return;
         }
 
+        var saga = await db.BookingSagas
+            .FirstOrDefaultAsync(
+            s => s.BookingId == message.BookingId,
+            stoppingToken);
+
+        if(saga == null)
+        {
+            _logger.LogError(
+                "Saga not found for booking {BookingId}.",
+                message.BookingId);
+            return;
+        }
+
+        // Idempotency: payment event may be delivered more than once.
+        if (saga.Status == BookingSagaStatus.Completed)
+        {
+            _logger.LogInformation(
+                "Saga already completed for booking {BookingId}.",
+                booking.BookingId);
+            return;
+        }
+
+        // Repair the Saga state if the booking was already confirmed.
+        if (booking.Status == BookingStatuses.Confirmed)
+        {
+            saga.PaymentId = message.PaymentId;
+            saga.Status = BookingSagaStatus.Completed;
+            saga.UpdatedAtUtc = DateTime.UtcNow;
+
+            await db.SaveChangesAsync(stoppingToken);
+            return;
+        }
+
+        if(!BookingStatusTransition.CanTransition(
+            booking.Status,
+            BookingStatuses.Confirmed))
+        {
+            _logger.LogWarning(
+                "Invalid status transition from {OldStatus} to Confirmed for booking {BookingId}.",
+                booking.Status,
+                booking.BookingId);
+            return;
+        }
+
+        //persist the Saga state before calling WMS.
+        saga.PaymentId = message.PaymentId;
+        saga.Status = BookingSagaStatus.ConfirmingBooking;
+        saga.UpdatedAtUtc = DateTime.UtcNow;
+
+        await db.SaveChangesAsync(stoppingToken);
+
+        //confirm the equipment reservation in WMS.
+        // If this fails, the exception allows Kafka to retry the event.
         await _inventoryClient.ConfirmReservationAsync(
             booking.BookingId,
             stoppingToken);
 
+        //update the booking
         string oldStatus = booking.Status;
         booking.Status = BookingStatuses.Confirmed;
 
@@ -61,11 +120,11 @@ public class PaymentSucceededConsumer
                 PreviousStatus = oldStatus,
                 NewStatus = BookingStatuses.Confirmed,
                 ChangedBy = Guid.Empty,
-                Reason = $"payment succeeded (paymentId : {message.PaymentId})"
-            }
-        );
+                Reason = $"Payment succeeded (PaymentId: {message.PaymentId})"
+            });
 
-        var ConfirmedEvent = new BookingConfirmedEvent(
+        //create the BookingConfirmed event
+        var confirmedEvent = new BookingConfirmedEvent(
             Guid.NewGuid(),
             booking.BookingId,
             booking.CustomerUserId,
@@ -73,17 +132,28 @@ public class PaymentSucceededConsumer
             booking.ReturnMethod,
             booking.StartTime,
             booking.EndTime,
-            DateTime.Now
+            DateTime.UtcNow
         );
 
-        db.OutBoxMasaages.Add(new OutBoxMasaages
-        {
-            OutBoxMasaageId = ConfirmedEvent.EventId,
-            EventType = nameof(BookingConfirmedEvent),
-            Payload = JsonSerializer.Serialize(ConfirmedEvent)
-        });
+        db.OutBoxMasaages.Add(
+            new OutBoxMasaages
+            {
+                OutBoxMasaageId = confirmedEvent.EventId,
+                EventType = nameof(BookingConfirmedEvent),
+                Payload = JsonSerializer.Serialize(confirmedEvent)
+            });
 
-        await db.SaveChangesAsync(stoppingToken);
+        //complete the saga
+        saga.Status = BookingSagaStatus.Completed;
+        saga.UpdatedAtUtc = DateTime.UtcNow;
+        saga.FailureReason = null;
+
         
+        await db.SaveChangesAsync(stoppingToken);
+
+        _logger.LogInformation(
+            "Booking {BookingId} successfully confirmed. Saga completed.",
+            booking.BookingId);
+
     }
 }
