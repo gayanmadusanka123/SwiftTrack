@@ -5,6 +5,7 @@ using BookingService.Kafka.Configuration;
 using BookingService.Kafka.Consumer;
 using BookingService.Kafka.Publisher;
 using BookingService.Model;
+using BookingService.Saga;
 using BookingService.Services;
 using CoreWCF;
 using CoreWCF.Channels;
@@ -73,6 +74,8 @@ builder.Services.AddScoped<ReservationExpiredConsumer>();
 
 builder.Services.AddHostedService<OutBoxPublisher>();
 builder.Services.AddHostedService<KafkaConsumerWorker>();
+
+builder.Services.AddScoped<IBookingSagaOrchestrator, BookingSagaOrchestrator>();
 
 
 var app = builder.Build();
