@@ -54,6 +54,8 @@ public class BookingDbContext : DbContext
             entity.Property(x => x.CreatedAtUtc).IsRequired();
 
             entity.Property(x => x.UpdatedAtUtc).IsRequired();
+
+            entity.Property(x => x.RowVersion).IsRowVersion();
         });
     }
 

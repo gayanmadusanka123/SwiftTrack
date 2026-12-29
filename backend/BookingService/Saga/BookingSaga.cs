@@ -10,5 +10,8 @@
         public DateTime UpdatedAtUtc { get; set; }
         public string? FailureReason { get; set; }
         public string? RequestPayload { get; set; }
+
+        //optimistic concurrency control
+        public byte[] RowVersion { get; set; } = [];
     }
 }

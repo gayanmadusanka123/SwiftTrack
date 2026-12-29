@@ -31,22 +31,26 @@ namespace BookingService.Saga
                 try
                 {
                     await RecoverPendingSagasAsync(stoppingToken);
+
+                    await Task.Delay(
+                        TimeSpan.FromSeconds(15),
+                        stoppingToken);
                 }
-                catch(OperationCanceledException)
+                catch (OperationCanceledException)
                     when (stoppingToken.IsCancellationRequested)
                 {
                     break;
                 }
-                catch(Exception exception)
+                catch (Exception exception)
                 {
                     _logger.LogError(
                         exception,
                         "Unexpected error in Booking Saga Recovery Worker.");
-                }
 
-                await Task.Delay(
-                    TimeSpan.FromSeconds(15),
-                    stoppingToken);
+                    await Task.Delay(
+                        TimeSpan.FromSeconds(15),
+                        stoppingToken);
+                }
             }
 
             _logger.LogInformation("Booking Saga Recovery Worker stopped.");
@@ -174,7 +178,14 @@ namespace BookingService.Saga
                     "Saga compensation recovered successfully. BookingId: {BookingId}",
                     booking.BookingId);
             }
-            catch(Exception exception)
+            catch (DbUpdateConcurrencyException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Saga {SagaId} was updated by another process. Recovery will retry later.",
+                    sagaId);
+            }
+            catch (Exception exception)
             {
                 _logger.LogError(
                     exception,
@@ -228,9 +239,18 @@ namespace BookingService.Saga
 
             if (string.IsNullOrWhiteSpace(saga.RequestPayload))
             {
-                _logger.LogError(
-                    "Cannot recover Saga {SagaId}: RequestPayload is missing.",
-                    sagaId);
+                saga.Status = BookingSagaStatus.Compensating;
+                saga.FailureReason =
+                    "RequestPayload is missing. Reservation must be released.";
+
+                saga.UpdatedAtUtc = DateTime.UtcNow;
+
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                await RecoverCompensationAsync(
+                    sagaId,
+                    cancellationToken);
+
                 return;
             }
 
@@ -301,6 +321,13 @@ namespace BookingService.Saga
                     "Reservation recovery completed for BookingId: {BookingId}",
                     saga.BookingId);
             }
+            catch (DbUpdateConcurrencyException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Saga {SagaId} was updated by another process. Recovery will retry later.",
+                    sagaId);
+            }
             catch (Exception exception)
             {
                 _logger.LogError(
@@ -364,6 +391,18 @@ namespace BookingService.Saga
                     return;
                 }
 
+                if (!BookingStatusTransition.CanTransition(
+                    booking.Status,
+                    BookingStatuses.Confirmed))
+                {
+                    _logger.LogError(
+                        "Cannot recover confirmation: Invalid status transition from {CurrentStatus} to Confirmed for BookingId {BookingId}.",
+                        booking.Status,
+                        booking.BookingId);
+
+                    return;
+                }
+
                 // Confirm the reservation in WMS.
                 await inventoryClient.ConfirmReservationAsync(
                     booking.BookingId,
@@ -417,7 +456,14 @@ namespace BookingService.Saga
                     "Confirmation recovery completed for BookingId: {BookingId}",
                     booking.BookingId);
             }
-            catch(Exception exception)
+            catch (DbUpdateConcurrencyException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Saga {SagaId} was updated by another process. Recovery will retry later.",
+                    sagaId);
+            }
+            catch (Exception exception)
             {
                 _logger.LogError(
                     exception,
