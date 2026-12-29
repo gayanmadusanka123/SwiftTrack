@@ -10,6 +10,7 @@ const navigation = [
   { label: 'Maintenance', path: '/admin/dashboard/maintenance', mark: 'MT' },
   { label: 'Inspections', path: '/admin/dashboard/inspections', mark: 'IN' },
   { label: 'Storage Locations', path: '/admin/dashboard/storage', mark: 'ST' },
+  { label: 'Unit Location History', path: '/admin/dashboard/location-history', mark: 'LH' },
 ]
 
 export default function WmsSidebar({ open = false, onNavigate }) {

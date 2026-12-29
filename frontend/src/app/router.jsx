@@ -14,6 +14,7 @@ import WmsLensSpecificationsPage from '../features/wms/pages/WmsLensSpecificatio
 import WmsMaintenancePage from '../features/wms/pages/WmsMaintenancePage'
 import WmsModulePage from '../features/wms/pages/WmsModulePage'
 import WmsStorageLocationsPage from '../features/wms/pages/WmsStorageLocationsPage'
+import WmsUnitLocationHistoryPage from '../features/wms/pages/WmsUnitLocationHistoryPage'
 import BookingPage from '../features/bookings/pages/BookingPage'
 import PaymentPage from '../features/bookings/pages/PaymentPage'
 
@@ -84,6 +85,10 @@ const router = createBrowserRouter([
                     {
                         path: 'storage',
                         element: <WmsStorageLocationsPage />,
+                    },
+                    {
+                        path: 'location-history',
+                        element: <WmsUnitLocationHistoryPage />,
                     },
                     {
                         path: ':moduleKey',

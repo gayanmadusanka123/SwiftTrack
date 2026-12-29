@@ -10,4 +10,5 @@ public record BookingRequestedEvent(
     DateTime EndTime,
     decimal TotalDue,
     List<int> EquipmentUnitIds,
-    DateTime OccurredAt);
+    DateTime OccurredAt
+);

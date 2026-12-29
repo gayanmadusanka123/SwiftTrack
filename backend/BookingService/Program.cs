@@ -5,6 +5,7 @@ using BookingService.Kafka.Configuration;
 using BookingService.Kafka.Consumer;
 using BookingService.Kafka.Publisher;
 using BookingService.Model;
+using BookingService.Saga;
 using BookingService.Services;
 using CoreWCF;
 using CoreWCF.Channels;
@@ -59,6 +60,7 @@ builder.Services.AddHttpClient("AuthService", client =>
 
 //Domain Services & CoreWCF Registration
 builder.Services.AddScoped<PricingCalculator>();
+builder.Services.AddScoped<BookingReservationFinalizer>();
 builder.Services.AddTransient<BookingSoapService>();
 builder.Services.AddControllers();
 
@@ -73,6 +75,10 @@ builder.Services.AddScoped<ReservationExpiredConsumer>();
 
 builder.Services.AddHostedService<OutBoxPublisher>();
 builder.Services.AddHostedService<KafkaConsumerWorker>();
+
+builder.Services.AddHostedService<BookingSagaRecoveryWorker>();
+
+builder.Services.AddScoped<IBookingSagaOrchestrator, BookingSagaOrchestrator>();
 
 
 var app = builder.Build();
