@@ -192,6 +192,11 @@ namespace PaymentService.Data.Migrations
                     b.Property<DateTimeOffset?>("ProcessedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("RetryCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("OutboxMessageId");
 
                     b.HasIndex("ProcessedAtUtc");

@@ -102,6 +102,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
             entity.HasKey(message => message.OutboxMessageId);
             entity.Property(message => message.EventType).HasMaxLength(128).IsRequired();
             entity.Property(message => message.Payload).IsRequired();
+            entity.Property(message => message.RetryCount).HasDefaultValue(0);
             entity.HasIndex(message => message.ProcessedAtUtc);
         });
     }

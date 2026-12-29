@@ -17,6 +17,9 @@ public class BookingDbContext : DbContext
     public DbSet<OutBoxMasaages> OutBoxMasaages => Set<OutBoxMasaages>();
     public DbSet<BookingSaga> BookingSagas => Set<BookingSaga>();
 
+    public DbSet<ProcessedIntegrationEvent> ProcessedIntegrationEvents
+        => Set<ProcessedIntegrationEvent>();
+
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -56,6 +59,22 @@ public class BookingDbContext : DbContext
             entity.Property(x => x.UpdatedAtUtc).IsRequired();
 
             entity.Property(x => x.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<ProcessedIntegrationEvent>(entity =>
+        {
+            entity.ToTable("ProcessedIntegrationEvents");
+
+            entity.HasKey(x => x.EventId);
+
+            entity.Property(x => x.EventType)
+                .HasMaxLength(128)
+                .IsRequired();
+
+            entity.Property(x => x.ProcessedAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(x => x.BookingId);
         });
     }
 

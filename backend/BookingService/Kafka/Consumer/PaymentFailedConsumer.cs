@@ -34,6 +34,16 @@ public class PaymentFailedConsumer
 
         var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
 
+        var alreadyProcessed = await db.ProcessedIntegrationEvents
+            .AnyAsync(
+                x => x.EventId == message.EventId,
+                stoppingToken);
+
+        if (alreadyProcessed)
+        {
+            return;
+        }
+
         var booking = await db.Bookings
             .FirstOrDefaultAsync(b => b.BookingId == message.BookingId,stoppingToken);
 
@@ -46,10 +56,16 @@ public class PaymentFailedConsumer
         if (saga == null)
             return;
 
-        // Do not compensate an already completed booking.
-        if (saga.Status == BookingSagaStatus.Completed ||
-            saga.Status == BookingSagaStatus.Cancelled ||
-            booking.Status == BookingStatuses.Confirmed)
+        // Only compensate bookings waiting for payment
+        // or already undergoing compensation.
+        if (saga.Status != BookingSagaStatus.AwaitingPayment &&
+            saga.Status != BookingSagaStatus.Compensating)
+        {
+            return;
+        }
+
+        if (booking.Status == BookingStatuses.Confirmed ||
+            booking.Status == BookingStatuses.Rejected)
         {
             return;
         }
@@ -89,6 +105,7 @@ public class PaymentFailedConsumer
                     BookingId = booking.BookingId,
                     PreviousStatus = oldStatus,
                     NewStatus = BookingStatuses.Cancelled,
+                    ChangedAt = DateTime.UtcNow,
                     ChangedBy = Guid.Empty,
                     Reason = $"Payment failed: {message.FailureReason}"
                 });
@@ -97,6 +114,14 @@ public class PaymentFailedConsumer
         //finish saga
         saga.Status = BookingSagaStatus.Cancelled;
         saga.UpdatedAtUtc = DateTime.UtcNow;
+
+        db.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEvent
+        {
+            EventId = message.EventId,
+            BookingId = message.BookingId,
+            EventType = nameof(PaymentFailedIntegrationEvent),
+            ProcessedAtUtc = DateTime.UtcNow
+        });
 
         await db.SaveChangesAsync(stoppingToken);
 

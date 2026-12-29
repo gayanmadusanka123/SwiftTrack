@@ -28,6 +28,16 @@ public class ReservationExpiredConsumer
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
 
+        var alreadyProcessed = await db.ProcessedIntegrationEvents
+            .AnyAsync(
+                x => x.EventId == message.EventId,
+                stoppingToken);
+
+        if (alreadyProcessed)
+        {
+            return;
+        }
+
         var booking = await db.Bookings
             .FirstOrDefaultAsync(b => b.BookingId == message.BookingId, stoppingToken);
 
@@ -53,8 +63,11 @@ public class ReservationExpiredConsumer
             return;
         }
 
-        if (booking.Status != BookingStatuses.PendingPayment)
+        if (saga.Status != BookingSagaStatus.AwaitingPayment ||
+            booking.Status != BookingStatuses.PendingPayment)
+        {
             return;
+        }
 
         string oldStatus = booking.Status;
 
@@ -67,6 +80,7 @@ public class ReservationExpiredConsumer
                 BookingId = booking.BookingId,
                 PreviousStatus = oldStatus,
                 NewStatus = BookingStatuses.Cancelled,
+                ChangedAt = DateTime.UtcNow,
                 ChangedBy = Guid.Empty,
                 Reason = "Reservation expired"
             });
@@ -74,6 +88,14 @@ public class ReservationExpiredConsumer
         saga.Status = BookingSagaStatus.Cancelled;
         saga.UpdatedAtUtc = DateTime.UtcNow;
         saga.FailureReason = "Equipment reservation expired before payment.";
+
+        db.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEvent
+        {
+            EventId = message.EventId,
+            BookingId = message.BookingId,
+            EventType = nameof(ReservationExpiredIntegrationEvent),
+            ProcessedAtUtc = DateTime.UtcNow
+        });
 
         await db.SaveChangesAsync(stoppingToken);
 

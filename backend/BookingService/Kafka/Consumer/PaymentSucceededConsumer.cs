@@ -32,7 +32,7 @@ public class PaymentSucceededConsumer
         _inventoryClient = inventoryClient;
     }
 
-    public async Task HandleAsync(
+    internal async Task HandleAsync(
         PaymentSucceededIntegrationEvent message, 
         CancellationToken stoppingToken)
     {
@@ -40,10 +40,28 @@ public class PaymentSucceededConsumer
 
         var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
 
-        var booking = await db.Bookings
-            .FirstOrDefaultAsync(b => b.BookingId == message.BookingId,stoppingToken);
+        // Duplicate event detection
+        var alreadyProcessed = await db.ProcessedIntegrationEvents
+            .AnyAsync(
+                x => x.EventId == message.EventId,
+                stoppingToken);
 
-        if(booking == null)
+        if (alreadyProcessed)
+        {
+            _logger.LogInformation(
+                "Payment success event {EventId} was already processed.",
+                message.EventId);
+
+            return;
+        }
+
+        var booking = await db.Bookings
+            .Include(b => b.Price)
+            .FirstOrDefaultAsync(
+                b => b.BookingId == message.BookingId,
+                stoppingToken);
+
+        if (booking == null)
         {
             _logger.LogWarning(
                 "Booking {BookingId} not found for successful payment.",
@@ -64,12 +82,51 @@ public class PaymentSucceededConsumer
             return;
         }
 
-        // Idempotency: payment event may be delivered more than once.
-        if (saga.Status == BookingSagaStatus.Completed)
+        if (booking.Price == null)
         {
-            _logger.LogInformation(
-                "Saga already completed for booking {BookingId}.",
-                booking.BookingId);
+            _logger.LogError(
+                "Booking price information is missing for {BookingId}.",
+                message.BookingId);
+
+            return;
+        }
+
+        var expectedAdvance = decimal.Round(
+            booking.Price.AdvancedAmount +
+            booking.Price.DeliveryFee +
+            booking.Price.DepositTotal,
+            2);
+
+        var expectedFullPayment = decimal.Round(
+            booking.Price.RentalSubTotal -
+            booking.Price.Discount +
+            booking.Price.DeliveryFee +
+            booking.Price.DepositTotal,
+            2);
+
+        var actualAmount = decimal.Round(message.AmountPaid, 2);
+
+        if (actualAmount != expectedAdvance &&
+            actualAmount != expectedFullPayment)
+        {
+            _logger.LogError(
+                "Payment amount mismatch for booking {BookingId}. Received: {AmountPaid}",
+                message.BookingId,
+                message.AmountPaid);
+
+            return;
+        }
+
+        // Payment success is valid only while waiting for payment
+        // or when retrying an interrupted confirmation.
+        if (saga.Status != BookingSagaStatus.AwaitingPayment &&
+            saga.Status != BookingSagaStatus.ConfirmingBooking)
+        {
+            _logger.LogWarning(
+                "Ignoring payment success for booking {BookingId}. Saga status: {SagaStatus}",
+                message.BookingId,
+                saga.Status);
+
             return;
         }
 
@@ -80,11 +137,19 @@ public class PaymentSucceededConsumer
             saga.Status = BookingSagaStatus.Completed;
             saga.UpdatedAtUtc = DateTime.UtcNow;
 
+            db.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEvent
+            {
+                EventId = message.EventId,
+                BookingId = message.BookingId,
+                EventType = nameof(PaymentSucceededIntegrationEvent),
+                ProcessedAtUtc = DateTime.UtcNow
+            });
+
             await db.SaveChangesAsync(stoppingToken);
             return;
         }
 
-        if(!BookingStatusTransition.CanTransition(
+        if (!BookingStatusTransition.CanTransition(
             booking.Status,
             BookingStatuses.Confirmed))
         {
@@ -119,6 +184,7 @@ public class PaymentSucceededConsumer
                 BookingId = booking.BookingId,
                 PreviousStatus = oldStatus,
                 NewStatus = BookingStatuses.Confirmed,
+                ChangedAt = DateTime.UtcNow,
                 ChangedBy = Guid.Empty,
                 Reason = $"Payment succeeded (PaymentId: {message.PaymentId})"
             });
@@ -148,7 +214,14 @@ public class PaymentSucceededConsumer
         saga.UpdatedAtUtc = DateTime.UtcNow;
         saga.FailureReason = null;
 
-        
+        db.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEvent
+        {
+            EventId = message.EventId,
+            BookingId = message.BookingId,
+            EventType = nameof(PaymentSucceededIntegrationEvent),
+            ProcessedAtUtc = DateTime.UtcNow
+        });
+
         await db.SaveChangesAsync(stoppingToken);
 
         _logger.LogInformation(

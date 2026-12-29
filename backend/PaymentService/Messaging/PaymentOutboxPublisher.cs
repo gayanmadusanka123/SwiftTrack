@@ -16,7 +16,13 @@ public sealed class PaymentOutboxPublisher(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var producer = new ProducerBuilder<string, string>(
-            new ProducerConfig { BootstrapServers = _options.BootstrapServers }).Build();
+            new ProducerConfig
+            {
+                BootstrapServers = _options.BootstrapServers,
+                Acks = Acks.All,
+                EnableIdempotence = true,
+                MessageSendMaxRetries = 10
+            }).Build();
         using var timer = new PeriodicTimer(
             TimeSpan.FromSeconds(Math.Max(1, _options.OutboxPollIntervalSeconds)));
 
@@ -50,29 +56,52 @@ public sealed class PaymentOutboxPublisher(
             .Take(25)
             .ToListAsync(cancellationToken);
 
+
         foreach (var message in messages)
         {
-            var topic = message.EventType switch
+            try
             {
-                nameof(PaymentSucceededIntegrationEvent) => _options.PaymentSucceededTopic,
-                nameof(PaymentFailedIntegrationEvent) => _options.PaymentFailedTopic,
-                nameof(PaymentRefundedIntegrationEvent) => _options.PaymentRefundedTopic,
-                _ => throw new InvalidOperationException(
-                    $"Unsupported payment outbox event type '{message.EventType}'.")
-            };
-
-            await producer.ProduceAsync(
-                topic,
-                new Message<string, string>
+                var topic = message.EventType switch
                 {
-                    Key = message.OutboxMessageId.ToString(),
-                    Value = message.Payload
-                },
-                cancellationToken);
+                    nameof(PaymentSucceededIntegrationEvent) => _options.PaymentSucceededTopic,
+                    nameof(PaymentFailedIntegrationEvent) => _options.PaymentFailedTopic,
+                    nameof(PaymentRefundedIntegrationEvent) => _options.PaymentRefundedTopic,
+                    _ => throw new InvalidOperationException(
+                        $"Unsupported payment outbox event type '{message.EventType}'.")
+                };
 
-            message.ProcessedAtUtc = DateTimeOffset.UtcNow;
-            message.Error = null;
+                await producer.ProduceAsync(
+                    topic,
+                    new Message<string, string>
+                    {
+                        Key = message.OutboxMessageId.ToString(),
+                        Value = message.Payload
+                    },
+                    cancellationToken);
+
+                message.ProcessedAtUtc = DateTimeOffset.UtcNow;
+                message.Error = null;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                message.RetryCount++;
+                message.Error = exception.Message.Length > 2000
+                    ? exception.Message[..2000]
+                    : exception.Message;
+
+                logger.LogError(
+                    exception,
+                    "Failed to publish outbox message {OutboxMessageId}. Attempt {RetryCount}.",
+                    message.OutboxMessageId,
+                    message.RetryCount);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
         }
+
     }
 }

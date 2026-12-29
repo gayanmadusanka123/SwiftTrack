@@ -8,4 +8,5 @@ public sealed class PaymentOutboxMessage
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? ProcessedAtUtc { get; set; }
     public string? Error { get; set; }
+    public int RetryCount { get; set; }
 }
