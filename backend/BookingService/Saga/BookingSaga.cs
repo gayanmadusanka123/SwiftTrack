@@ -13,5 +13,9 @@
 
         //optimistic concurrency control
         public byte[] RowVersion { get; set; } = [];
+
+        // Recovery worker lease
+        public Guid? RecoveryLeaseId { get; set; }
+        public DateTime? RecoveryLeaseUntilUtc { get; set; }
     }
 }

@@ -174,6 +174,11 @@ public sealed class EquipmentReservationService : IEquipmentReservationService
         Guid bookingId,
         CancellationToken cancellationToken)
     {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
         var reservations = await _context.EquipmentReservations
             .Where(reservation =>
                 reservation.BookingId == bookingId &&
@@ -185,6 +190,7 @@ public sealed class EquipmentReservationService : IEquipmentReservationService
             reservation.Status = EquipmentReservationStatus.Released;
 
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static ReservationResponse MapResponse(

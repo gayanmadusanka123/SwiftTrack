@@ -27,8 +27,26 @@ namespace BookingService.Services
             Booking booking,
             BookingSaga saga,
             CreateBookingRequest request,
-            IReadOnlyList<InventoryUnit> inventoryUnits)
+            IReadOnlyList<InventoryUnit> inventoryUnits,
+            Guid? recoveryLeaseId = null)
         {
+
+            if (recoveryLeaseId.HasValue)
+            {
+                var ownsLease = await _dbContext.BookingSagas
+                    .AsNoTracking()
+                    .AnyAsync(s =>
+                        s.SagaId == saga.SagaId &&
+                        s.RecoveryLeaseId == recoveryLeaseId.Value &&
+                        s.RecoveryLeaseUntilUtc > DateTime.UtcNow);
+
+                if (!ownsLease)
+                {
+                    throw new InvalidOperationException(
+                        $"Recovery lease lost for Saga {saga.SagaId}.");
+                }
+            }
+
             var unitIds = request.Items
                 .Select(x => x.EquipmentUnitId)
                 .ToList();
@@ -110,10 +128,6 @@ namespace BookingService.Services
             _dbContext.BookingStatusHistories.Add(history);
             booking.StatusHistory.Add(history);
 
-            var historyEntry = _dbContext.Entry(history);
-
-            Console.WriteLine(
-                $"History tracking state BEFORE SaveChanges: {historyEntry.State}");
 
             // Move Saga to AwaitingPayment
             saga.Status = BookingSagaStatus.AwaitingPayment;
@@ -140,6 +154,22 @@ namespace BookingService.Services
 
             try
             {
+                if (recoveryLeaseId.HasValue)
+                {
+                    var stillOwnsLease = await _dbContext.BookingSagas
+                        .AsNoTracking()
+                        .AnyAsync(s =>
+                            s.SagaId == saga.SagaId &&
+                            s.RecoveryLeaseId == recoveryLeaseId.Value &&
+                            s.RecoveryLeaseUntilUtc > DateTime.UtcNow);
+
+                    if (!stillOwnsLease)
+                    {
+                        throw new InvalidOperationException(
+                            $"Recovery lease expired or was claimed by another worker. Saga: {saga.SagaId}");
+                    }
+                }
+
                 await _dbContext.SaveChangesAsync();
             }
             catch (DbUpdateConcurrencyException ex)

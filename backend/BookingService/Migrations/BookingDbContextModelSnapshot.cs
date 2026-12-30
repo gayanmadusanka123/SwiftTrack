@@ -279,6 +279,12 @@ namespace BookingService.Migrations
                     b.Property<Guid?>("PaymentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("RecoveryLeaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RecoveryLeaseUntilUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("RequestPayload")
                         .HasColumnType("nvarchar(max)");
 
