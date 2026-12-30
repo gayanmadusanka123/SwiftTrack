@@ -76,7 +76,7 @@ builder.Services.AddScoped<ReservationExpiredConsumer>();
 builder.Services.AddHostedService<OutBoxPublisher>();
 builder.Services.AddHostedService<KafkaConsumerWorker>();
 
-builder.Services.AddHostedService<BookingSagaRecoveryWorker>();
+//builder.Services.AddHostedService<BookingSagaRecoveryWorker>();
 
 builder.Services.AddScoped<IBookingSagaOrchestrator, BookingSagaOrchestrator>();
 

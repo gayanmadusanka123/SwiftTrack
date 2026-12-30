@@ -64,7 +64,7 @@ namespace BookingService.Saga
 
             // Ignore recently updated Sagas.
             // They may still be processing normally.
-            var cutoffTime = DateTime.UtcNow.AddMinutes(-1);
+            var cutoffTime = DateTime.UtcNow.AddMinutes(-5);
 
             var recoverableStatuses = new[]
             {
@@ -269,11 +269,9 @@ namespace BookingService.Saga
                     .Select(x => x.EquipmentUnitId)
                     .ToList();
 
-                // Make sure the Saga is marked as reserving.
+                // Keep the status in memory.
+                // Do not update the database before the WMS call.
                 saga.Status = BookingSagaStatus.ReservingEquipment;
-                saga.UpdatedAtUtc = DateTime.UtcNow;
-
-                await dbContext.SaveChangesAsync(cancellationToken);
 
                 // Retry using the original BookingId.
                 // WMS idempotency prevents duplicate active reservations.

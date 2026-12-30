@@ -5,6 +5,7 @@ using BookingService.Kafka.Event;
 using BookingService.Model;
 using BookingService.Model.Entity;
 using BookingService.Saga;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 namespace BookingService.Services
@@ -95,7 +96,7 @@ namespace BookingService.Services
 
             booking.Status = BookingStatuses.PendingPayment;
 
-            booking.StatusHistory.Add(new BookingStatusHistory
+            var history = new BookingStatusHistory
             {
                 HistoryId = Guid.NewGuid(),
                 BookingId = booking.BookingId,
@@ -104,7 +105,15 @@ namespace BookingService.Services
                 ChangedBy = request.CustomerUserId,
                 ChangedAt = DateTime.UtcNow,
                 Reason = "Equipment successfully reserved by WMS."
-            });
+            };
+
+            _dbContext.BookingStatusHistories.Add(history);
+            booking.StatusHistory.Add(history);
+
+            var historyEntry = _dbContext.Entry(history);
+
+            Console.WriteLine(
+                $"History tracking state BEFORE SaveChanges: {historyEntry.State}");
 
             // Move Saga to AwaitingPayment
             saga.Status = BookingSagaStatus.AwaitingPayment;
@@ -129,7 +138,30 @@ namespace BookingService.Services
                 Payload = JsonSerializer.Serialize(requestEvent)
             });
 
-            await _dbContext.SaveChangesAsync();
+            try
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                foreach (var entry in ex.Entries)
+                {
+                    var key = entry.Metadata.FindPrimaryKey();
+
+                    var keyValues = key == null
+                        ? "Unknown"
+                        : string.Join(", ", key.Properties.Select(
+                            p => $"{p.Name}={entry.Property(p.Name).CurrentValue}"));
+
+                    Console.WriteLine("========== CONCURRENCY DEBUG ==========");
+                    Console.WriteLine($"Entity: {entry.Metadata.ClrType.Name}");
+                    Console.WriteLine($"Key: {keyValues}");
+                    Console.WriteLine($"State: {entry.State}");
+                    Console.WriteLine("=======================================");
+                }
+
+                throw;
+            }
 
             return new BookingResponse
             {
