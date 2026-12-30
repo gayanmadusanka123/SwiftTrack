@@ -19,6 +19,7 @@ namespace WMS.Data
         public DbSet<MaintenanceRecord> MaintenanceRecords { get; set; }
         public DbSet<InspectionRecord> InspectionRecords { get; set; }
         public DbSet<EquipmentReservation> EquipmentReservations { get; set; }
+        public DbSet<WmsOutboxMessage> OutboxMessages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -101,6 +102,17 @@ namespace WMS.Data
                     reservation.StartTime,
                     reservation.EndTime
                 });
+
+            modelBuilder.Entity<WmsOutboxMessage>(entity =>
+            {
+                entity.ToTable("OutboxMessages");
+                entity.HasKey(message => message.OutboxMessageId);
+                entity.Property(message => message.EventType).HasMaxLength(128).IsRequired();
+                entity.Property(message => message.Payload).IsRequired();
+                entity.Property(message => message.Error).HasMaxLength(2000);
+                entity.HasIndex(message => message.ProcessedAtUtc);
+                entity.HasIndex(message => new { message.AggregateId, message.EventType }).IsUnique();
+            });
         }
     }
 }

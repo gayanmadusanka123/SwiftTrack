@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using WMS.Configuration;
 using WMS.Data;
 using WMS.Interfaces;
 using WMS.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,11 +30,19 @@ builder.Services.AddScoped<IEquipmentReservationService, EquipmentReservationSer
 builder.Services.Configure<KafkaSettings>(builder.Configuration.GetSection("Kafka"));
 builder.Services.AddSingleton<IKafkaProducer, KafkaProducer>();
 builder.Services.AddHostedService<ReservationExpiryWorker>();
+builder.Services.AddHostedService<WmsOutboxPublisher>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<WmsDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
 app.MapControllers();
 

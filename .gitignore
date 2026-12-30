@@ -7,3 +7,8 @@
 temp/
 
 ApiGateway/appsettings.json
+private.pem 
+private_key.txt 
+private_key.txtopenssl
+public_key.txt 
+webhook_secret.txt

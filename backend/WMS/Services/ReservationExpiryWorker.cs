@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using System.Data;
 using WMS.Data;
 using WMS.DTOs;
@@ -36,7 +37,6 @@ public sealed class ReservationExpiryWorker(
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WmsDbContext>();
-        var kafkaProducer = scope.ServiceProvider.GetRequiredService<IKafkaProducer>();
         var now = DateTime.UtcNow;
 
         var expiredBookingIds = await db.EquipmentReservations
@@ -69,7 +69,7 @@ public sealed class ReservationExpiryWorker(
             await transaction.CommitAsync(cancellationToken);
         }
 
-        var unpublishedBookingIds = await db.EquipmentReservations
+        var bookingsNeedingExpiryEvents = await db.EquipmentReservations
             .Where(reservation =>
                 reservation.Status == EquipmentReservationStatus.Expired &&
                 !reservation.ExpirationEventPublished)
@@ -77,21 +77,36 @@ public sealed class ReservationExpiryWorker(
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        foreach (var bookingId in unpublishedBookingIds)
+        foreach (var bookingId in bookingsNeedingExpiryEvents)
         {
-            await kafkaProducer.PublishReservationExpiredAsync(
-                new ReservationExpiredEvent(Guid.NewGuid(), bookingId));
+            await using var transaction = await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
 
-            var expiredReservations = await db.EquipmentReservations
-                .Where(reservation =>
-                    reservation.BookingId == bookingId &&
-                    reservation.Status == EquipmentReservationStatus.Expired)
-                .ToListAsync(cancellationToken);
+            var alreadyQueued = await db.OutboxMessages.AnyAsync(
+                message => message.AggregateId == bookingId &&
+                    message.EventType == nameof(ReservationExpiredEvent),
+                cancellationToken);
 
-            foreach (var reservation in expiredReservations)
-                reservation.ExpirationEventPublished = true;
+            if (!alreadyQueued)
+            {
+                var reservationExpiredEvent = new ReservationExpiredEvent(
+                    Guid.NewGuid(),
+                    bookingId);
 
-            await db.SaveChangesAsync(cancellationToken);
+                db.OutboxMessages.Add(new WmsOutboxMessage
+                {
+                    OutboxMessageId = reservationExpiredEvent.EventId,
+                    AggregateId = bookingId,
+                    EventType = nameof(ReservationExpiredEvent),
+                    Payload = JsonSerializer.Serialize(reservationExpiredEvent),
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
         }
     }
 }
