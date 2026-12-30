@@ -130,6 +130,13 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
 await RoleSeeder.SeedRolesAsync(app.Services);
 await AdminSeeder.SeedAsync(app.Services);
 

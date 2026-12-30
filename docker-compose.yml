@@ -1,64 +1,217 @@
 services:
-
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: swifttrack-sqlserver
-
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: password_123!
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
       MSSQL_PID: Developer
-
     ports:
       - "14330:1433"
-
     volumes:
       - swifttrack_sql_data:/var/opt/mssql
-
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     restart: unless-stopped
 
   kafka:
-    container_name: kafka_swittrack
     image: apache/kafka:4.0.0
+    container_name: kafka_swifttrack
     ports:
-    - "9092:9092"   # Internal broker listener (within docker network / forwarded)
-    - "9094:9094"   # External host listener
+      - "9092:9092"
+      - "9094:9094"
     environment:
-    # KRaft node identity
       KAFKA_NODE_ID: 1
-      # KRaft requires a valid base64 UUID (22 characters)
       KAFKA_CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
       KAFKA_PROCESS_ROLES: "broker,controller"
-
-      # Listeners configuration
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:9094,CONTROLLER://0.0.0.0:9093
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
-      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
-      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
-
-      # Topic & cluster settings
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_NUM_PARTITIONS: 1
     volumes:
-    - ./docker/kafka_data:/var/lib/kafka/data
-    
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.0.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/scripts/init-topics.sh"]
+    volumes:
+      - ./docker/kafka/init-topics.sh:/scripts/init-topics.sh:ro
+    restart: "no"
+
   kafka-ui:
-    container_name: kafka-ui-swittrack
     image: ghcr.io/kafbat/kafka-ui:latest
+    container_name: kafka-ui-swifttrack
     ports:
       - "8070:8080"
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     environment:
-      KAFKA_CLUSTER_0_NAME: local
-      KAFKA_CLUSTER_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
       DYNAMIC_CONFIG_ENABLED: "true"
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT: AuthService
+    command: ["AuthService.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__AuthDatabase: "Server=sqlserver,1433;Database=Auth-Service;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=false;MultipleActiveResultSets=true"
+      Database__ApplyMigrationsOnStartup: "true"
+      JwtSettings__PrivateKey: ${AUTH_JWT_PRIVATE_KEY:?Set AUTH_JWT_PRIVATE_KEY in .env}
+      JwtSettings__PublicKey: ${AUTH_JWT_PUBLIC_KEY:?Set AUTH_JWT_PUBLIC_KEY in .env}
+      AdminBootstrap__Email: ${ADMIN_BOOTSTRAP_EMAIL:-admin@swifttrack.local}
+      AdminBootstrap__Password: ${ADMIN_BOOTSTRAP_PASSWORD:?Set ADMIN_BOOTSTRAP_PASSWORD in .env}
+    ports:
+      - "5162:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  wms:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT: WMS
+    command: ["WMS.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__WMSConnection: "Server=sqlserver,1433;Database=WMS-Service;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=false;MultipleActiveResultSets=true"
+      Database__ApplyMigrationsOnStartup: "true"
+      Kafka__BootstrapServers: kafka:9092
+      Kafka__Topics__EquipmentEvents: swifttrack.wms.equipment.events
+      Kafka__Topics__ReservationExpired: swifttrack.inventory.reservation-expired
+    ports:
+      - "5277:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  booking-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT: BookingService
+    command: ["BookingService.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__BookingServiceConnection: "Server=sqlserver,1433;Database=Booking-Service;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=false;MultipleActiveResultSets=true"
+      Database__ApplyMigrationsOnStartup: "true"
+      Kafka__BootstrapServers: kafka:9092
+      Kafka__Topics__BookingEvents: swifttrack.booking.events
+      Kafka__Topics__PaymentSucceeded: swifttrack.payment.succeeded
+      Kafka__Topics__PaymentFailed: swifttrack.payment.failed
+      Kafka__Topics__ReservedExpired: swifttrack.inventory.reservation-expired
+      ServiceUrls__InventoryService: http://wms:8080/
+      ServiceUrls__AuthService: http://auth-service:8080/
+    ports:
+      - "5293:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+      wms:
+        condition: service_started
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT: PaymentService
+    command: ["PaymentService.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__PaymentServiceConnection: "Server=sqlserver,1433;Database=Payment-Service;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=false;MultipleActiveResultSets=true"
+      Database__ApplyMigrationsOnStartup: "true"
+      Kafka__BootstrapServers: kafka:9092
+      Kafka__Topics__PaymentSucceeded: swifttrack.payment.succeeded
+      Kafka__Topics__PaymentFailed: swifttrack.payment.failed
+      Kafka__Topics__PaymentRefunded: swifttrack.payment.refunded
+      ServiceUrls__AuthService: http://auth-service:8080/
+      ServiceUrls__BookingService: http://booking-service:8080/
+      Payment__WebhookSecret: ${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET in .env}
+      Payment__PublicBaseUrl: http://localhost:7080
+      Payment__SandboxEnabled: "true"
+    ports:
+      - "7080:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+      booking-service:
+        condition: service_started
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT: ApiGateway
+    command: ["ApiGateway.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ReverseProxy__Clusters__auth-cluster__Destinations__auth-service__Address: http://auth-service:8080/
+      ReverseProxy__Clusters__booking-cluster__Destinations__booking-service__Address: http://booking-service:8080/
+      ReverseProxy__Clusters__payment-cluster__Destinations__payment-service__Address: http://payment-service:8080/
+      ReverseProxy__Clusters__wms-cluster__Destinations__wms-service__Address: http://wms:8080/
+    ports:
+      - "5009:8080"
+    depends_on:
+      auth-service:
+        condition: service_started
+      booking-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      wms:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

@@ -43,7 +43,7 @@ namespace WMS.Services
             try
             {
                 await _producer.ProduceAsync(
-                    _settings.EquipmentEventsTopic,
+                    _settings.Topics.EquipmentEvents,
                     message);
 
                 _logger.LogInformation(
@@ -73,7 +73,7 @@ namespace WMS.Services
             try
             {
                 await _producer.ProduceAsync(
-                    _settings.ReservationExpiredTopic,
+                    _settings.Topics.ReservationExpired,
                     message);
 
                 _logger.LogInformation(

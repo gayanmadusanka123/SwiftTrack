@@ -83,6 +83,13 @@ builder.Services.AddScoped<IBookingSagaOrchestrator, BookingSagaOrchestrator>();
 
 var app = builder.Build();
 
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
 // Configure CoreWCF SOAP Endpoint and WSDL Metadata
 app.UseServiceModel(
     serviceBuilder =>

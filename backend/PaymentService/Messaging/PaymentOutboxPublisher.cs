@@ -63,9 +63,9 @@ public sealed class PaymentOutboxPublisher(
             {
                 var topic = message.EventType switch
                 {
-                    nameof(PaymentSucceededIntegrationEvent) => _options.PaymentSucceededTopic,
-                    nameof(PaymentFailedIntegrationEvent) => _options.PaymentFailedTopic,
-                    nameof(PaymentRefundedIntegrationEvent) => _options.PaymentRefundedTopic,
+                    nameof(PaymentSucceededIntegrationEvent) => _options.Topics.PaymentSucceeded,
+                    nameof(PaymentFailedIntegrationEvent) => _options.Topics.PaymentFailed,
+                    nameof(PaymentRefundedIntegrationEvent) => _options.Topics.PaymentRefunded,
                     _ => throw new InvalidOperationException(
                         $"Unsupported payment outbox event type '{message.EventType}'.")
                 };
