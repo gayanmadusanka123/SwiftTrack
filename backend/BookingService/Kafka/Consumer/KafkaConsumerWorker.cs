@@ -11,9 +11,12 @@ public class KafkaConsumerWorker : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly KafkaOptions _kafkaOptions;
-    private readonly ILogger<OutBoxPublisher> _logger;
+    private readonly ILogger<KafkaConsumerWorker> _logger;
 
-    public KafkaConsumerWorker(IServiceScopeFactory scopeFactory, KafkaOptions kafkaOptions, ILogger<OutBoxPublisher> logger)
+    public KafkaConsumerWorker(
+        IServiceScopeFactory scopeFactory,
+        KafkaOptions kafkaOptions,
+        ILogger<KafkaConsumerWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _kafkaOptions = kafkaOptions;
@@ -35,7 +38,8 @@ public class KafkaConsumerWorker : BackgroundService
             AutoOffsetReset = Enum.TryParse<AutoOffsetReset>(_kafkaOptions.AutoOffsetReset, true, out var reset)
            ? reset
            : AutoOffsetReset.Earliest,
-            EnableAutoCommit = false
+            EnableAutoCommit = false,
+            EnableAutoOffsetStore = false
         };
 
         using var consumer = new ConsumerBuilder<string, string>(config).Build();
@@ -63,10 +67,26 @@ public class KafkaConsumerWorker : BackgroundService
                     _logger.LogInformation("Recieved Kafka msg from topics {Topic} [Partition : {Partition},Offeset : {Offset}]",
                     result.Topic, result.Partition.Value, result.Offset.Value);
 
-                    await DispatchMessageAsync(result.Topic, result.Message.Value, stoppingToken);
-
-                    //commit offset only after successfully db processing
-                    consumer.Commit(result);
+                    try
+                    {
+                        await DispatchMessageAsync(result.Topic, result.Message.Value, stoppingToken);
+                        consumer.Commit(result);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(
+                            ex,
+                            "Failed to process Kafka message from {Topic} partition {Partition} offset {Offset}; retrying.",
+                            result.Topic,
+                            result.Partition.Value,
+                            result.Offset.Value);
+                        consumer.Seek(result.TopicPartitionOffset);
+                        await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                    }
                 }
                 catch (ConsumeException ex)
                 {
@@ -77,10 +97,6 @@ public class KafkaConsumerWorker : BackgroundService
                 catch (OperationCanceledException)
                 {
                     break;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error processing consumed kafka message");
                 }
             }
         }
@@ -97,39 +113,28 @@ public class KafkaConsumerWorker : BackgroundService
 
         if (topic == _kafkaOptions.Topics.PaymentSucceeded)
         {
-            var evt = JsonSerializer.Deserialize<PaymentSucceededIntegrationEvent>(payload);
-
-            if (evt != null)
-            {
-                var handler = scope.ServiceProvider.GetRequiredService<PaymentSucceededConsumer>();
-                await handler.HandleAsync(evt, stoppingToken);
-
-            }
+            var evt = JsonSerializer.Deserialize<PaymentSucceededIntegrationEvent>(payload)
+                ?? throw new InvalidDataException("Payment success event payload was empty.");
+            var handler = scope.ServiceProvider.GetRequiredService<PaymentSucceededConsumer>();
+            await handler.HandleAsync(evt, stoppingToken);
         }
         else if (topic == _kafkaOptions.Topics.PaymentFailed)
         {
-            var evt = JsonSerializer.Deserialize<PaymentFailedIntegrationEvent>(payload);
-
-            if (evt != null)
-            {
-                var handler = scope.ServiceProvider.GetRequiredService<PaymentFailedConsumer>();
-                await handler.HandleAsync(evt, stoppingToken);
-
-            }
+            var evt = JsonSerializer.Deserialize<PaymentFailedIntegrationEvent>(payload)
+                ?? throw new InvalidDataException("Payment failure event payload was empty.");
+            var handler = scope.ServiceProvider.GetRequiredService<PaymentFailedConsumer>();
+            await handler.HandleAsync(evt, stoppingToken);
         }
         else if (topic == _kafkaOptions.Topics.ReservedExpired)
         {
-            var evt = JsonSerializer.Deserialize<ReservationExpiredIntegrationEvent>(payload);
-
-            if (evt != null)
-            {
-                var handler = scope.ServiceProvider.GetRequiredService<ReservationExpiredConsumer>();
-                await handler.HandleAsync(evt, stoppingToken);
-
-            }
-
+            var evt = JsonSerializer.Deserialize<ReservationExpiredIntegrationEvent>(payload)
+                ?? throw new InvalidDataException("Reservation expiry event payload was empty.");
+            var handler = scope.ServiceProvider.GetRequiredService<ReservationExpiredConsumer>();
+            await handler.HandleAsync(evt, stoppingToken);
         }
-
-
+        else
+        {
+            throw new InvalidOperationException($"No handler is registered for Kafka topic '{topic}'.");
+        }
     }
 }
