@@ -47,6 +47,25 @@ namespace BookingService.Services
                 }
             }
 
+            // Ensure the Saga is still waiting for equipment reservation finalization.
+            if (saga.Status != BookingSagaStatus.ReservingEquipment)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot finalize booking. Current Saga status: {saga.Status}");
+            }
+
+            var sagaCanBeFinalized = await _dbContext.BookingSagas
+                .AsNoTracking()
+                .AnyAsync(s =>
+                    s.SagaId == saga.SagaId &&
+                    s.Status == BookingSagaStatus.ReservingEquipment);
+
+            if (!sagaCanBeFinalized)
+            {
+                throw new InvalidOperationException(
+                    $"Saga {saga.SagaId} is no longer in ReservingEquipment state.");
+            }
+
             var unitIds = request.Items
                 .Select(x => x.EquipmentUnitId)
                 .ToList();
