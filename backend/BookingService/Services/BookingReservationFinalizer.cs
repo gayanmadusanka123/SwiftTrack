@@ -5,6 +5,7 @@ using BookingService.Kafka.Event;
 using BookingService.Model;
 using BookingService.Model.Entity;
 using BookingService.Saga;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 namespace BookingService.Services
@@ -26,8 +27,45 @@ namespace BookingService.Services
             Booking booking,
             BookingSaga saga,
             CreateBookingRequest request,
-            IReadOnlyList<InventoryUnit> inventoryUnits)
+            IReadOnlyList<InventoryUnit> inventoryUnits,
+            Guid? recoveryLeaseId = null)
         {
+
+            if (recoveryLeaseId.HasValue)
+            {
+                var ownsLease = await _dbContext.BookingSagas
+                    .AsNoTracking()
+                    .AnyAsync(s =>
+                        s.SagaId == saga.SagaId &&
+                        s.RecoveryLeaseId == recoveryLeaseId.Value &&
+                        s.RecoveryLeaseUntilUtc > DateTime.UtcNow);
+
+                if (!ownsLease)
+                {
+                    throw new InvalidOperationException(
+                        $"Recovery lease lost for Saga {saga.SagaId}.");
+                }
+            }
+
+            // Ensure the Saga is still waiting for equipment reservation finalization.
+            if (saga.Status != BookingSagaStatus.ReservingEquipment)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot finalize booking. Current Saga status: {saga.Status}");
+            }
+
+            var sagaCanBeFinalized = await _dbContext.BookingSagas
+                .AsNoTracking()
+                .AnyAsync(s =>
+                    s.SagaId == saga.SagaId &&
+                    s.Status == BookingSagaStatus.ReservingEquipment);
+
+            if (!sagaCanBeFinalized)
+            {
+                throw new InvalidOperationException(
+                    $"Saga {saga.SagaId} is no longer in ReservingEquipment state.");
+            }
+
             var unitIds = request.Items
                 .Select(x => x.EquipmentUnitId)
                 .ToList();
@@ -95,7 +133,7 @@ namespace BookingService.Services
 
             booking.Status = BookingStatuses.PendingPayment;
 
-            booking.StatusHistory.Add(new BookingStatusHistory
+            var history = new BookingStatusHistory
             {
                 HistoryId = Guid.NewGuid(),
                 BookingId = booking.BookingId,
@@ -104,7 +142,11 @@ namespace BookingService.Services
                 ChangedBy = request.CustomerUserId,
                 ChangedAt = DateTime.UtcNow,
                 Reason = "Equipment successfully reserved by WMS."
-            });
+            };
+
+            _dbContext.BookingStatusHistories.Add(history);
+            booking.StatusHistory.Add(history);
+
 
             // Move Saga to AwaitingPayment
             saga.Status = BookingSagaStatus.AwaitingPayment;
@@ -129,7 +171,46 @@ namespace BookingService.Services
                 Payload = JsonSerializer.Serialize(requestEvent)
             });
 
-            await _dbContext.SaveChangesAsync();
+            try
+            {
+                if (recoveryLeaseId.HasValue)
+                {
+                    var stillOwnsLease = await _dbContext.BookingSagas
+                        .AsNoTracking()
+                        .AnyAsync(s =>
+                            s.SagaId == saga.SagaId &&
+                            s.RecoveryLeaseId == recoveryLeaseId.Value &&
+                            s.RecoveryLeaseUntilUtc > DateTime.UtcNow);
+
+                    if (!stillOwnsLease)
+                    {
+                        throw new InvalidOperationException(
+                            $"Recovery lease expired or was claimed by another worker. Saga: {saga.SagaId}");
+                    }
+                }
+
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                foreach (var entry in ex.Entries)
+                {
+                    var key = entry.Metadata.FindPrimaryKey();
+
+                    var keyValues = key == null
+                        ? "Unknown"
+                        : string.Join(", ", key.Properties.Select(
+                            p => $"{p.Name}={entry.Property(p.Name).CurrentValue}"));
+
+                    Console.WriteLine("========== CONCURRENCY DEBUG ==========");
+                    Console.WriteLine($"Entity: {entry.Metadata.ClrType.Name}");
+                    Console.WriteLine($"Key: {keyValues}");
+                    Console.WriteLine($"State: {entry.State}");
+                    Console.WriteLine("=======================================");
+                }
+
+                throw;
+            }
 
             return new BookingResponse
             {

@@ -56,6 +56,23 @@ namespace BookingService.Saga
             _logger.LogInformation("Booking Saga Recovery Worker stopped.");
         }
 
+        private static async Task<bool> OwnsValidLeaseAsync(
+            BookingDbContext db,
+            Guid sagaId,
+            Guid leaseId,
+            BookingSagaStatus expectedStatus,
+            CancellationToken cancellationToken)
+        {
+            var now = DateTime.UtcNow;
+
+            return await db.BookingSagas.AnyAsync(
+                x => x.SagaId == sagaId &&
+                     x.RecoveryLeaseId == leaseId &&
+                     x.RecoveryLeaseUntilUtc > now &&
+                     x.Status == expectedStatus,
+                cancellationToken);
+        }
+
         private async Task RecoverPendingSagasAsync(CancellationToken cancellationToken)
         {
             using var scope = _scopeFactory.CreateScope();
@@ -64,7 +81,7 @@ namespace BookingService.Saga
 
             // Ignore recently updated Sagas.
             // They may still be processing normally.
-            var cutoffTime = DateTime.UtcNow.AddMinutes(-1);
+            var cutoffTime = DateTime.UtcNow.AddMinutes(-5);
 
             var recoverableStatuses = new[]
             {
@@ -74,41 +91,92 @@ namespace BookingService.Saga
                 BookingSagaStatus.ConfirmingBooking
             };
 
-            var pendingSagas = await dbContext.BookingSagas
+            // Get candidate IDs only. A candidate is not yet owned by this worker.
+            var pendingSagaIds = await dbContext.BookingSagas
                 .AsNoTracking()
                 .Where(saga =>
                     recoverableStatuses.Contains(saga.Status) &&
                     saga.UpdatedAtUtc < cutoffTime)
+                .Select(saga => saga.SagaId)
                 .ToListAsync(cancellationToken);
 
-            foreach (var saga in pendingSagas)
+            foreach (var sagaId in pendingSagaIds)
             {
-                switch (saga.Status)
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var now = DateTime.UtcNow;
+                var leaseId = Guid.NewGuid();
+
+                // Atomically claim the Saga. Only one worker can win this update.
+                var claimed = await dbContext.BookingSagas
+                    .Where(saga =>
+                        saga.SagaId == sagaId &&
+                        recoverableStatuses.Contains(saga.Status) &&
+                        saga.UpdatedAtUtc < cutoffTime &&
+                        (saga.RecoveryLeaseUntilUtc == null ||
+                         saga.RecoveryLeaseUntilUtc < now))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(saga => saga.RecoveryLeaseId, leaseId)
+                        .SetProperty(
+                            saga => saga.RecoveryLeaseUntilUtc,
+                            now.AddMinutes(5)),
+                        cancellationToken);
+
+                if(claimed != 1)
                 {
-                    case BookingSagaStatus.Started:
-                    case BookingSagaStatus.ReservingEquipment:
-                        await RecoverReservationAsync(
-                            saga.SagaId,
-                            cancellationToken);
-                        break;
+                    // Another worker claimed it, or its state changed.
+                    continue;
+                }
 
-                    case BookingSagaStatus.Compensating:
-                        await RecoverCompensationAsync(
-                            saga.SagaId,
-                            cancellationToken);
-                        break;
+                try
+                {
+                    var currentStatus = await dbContext.BookingSagas
+                        .AsNoTracking()
+                        .Where(saga => saga.SagaId == sagaId)
+                        .Select(saga => saga.Status)
+                        .FirstOrDefaultAsync(cancellationToken);
 
-                    case BookingSagaStatus.ConfirmingBooking:
-                        await RecoverConfirmationAsync(
-                            saga.SagaId,
-                            cancellationToken);
-                        break;
+                    switch (currentStatus)
+                    {
+                        case BookingSagaStatus.Started:
+                        case BookingSagaStatus.ReservingEquipment:
+                            await RecoverReservationAsync(sagaId, leaseId, cancellationToken);
+                            break;
+
+                        case BookingSagaStatus.Compensating:
+                            await RecoverCompensationAsync(
+                                sagaId, leaseId, cancellationToken);
+                            break;
+
+                        case BookingSagaStatus.ConfirmingBooking:
+                            await RecoverConfirmationAsync(
+                                sagaId, leaseId, cancellationToken);
+                            break;
+                    }
+                }
+                finally
+                {
+                    // Release only the lease owned by this recovery attempt.
+                    await dbContext.BookingSagas
+                        .Where(saga =>
+                            saga.SagaId == sagaId &&
+                            saga.RecoveryLeaseId == leaseId)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(
+                                saga => saga.RecoveryLeaseId,
+                                (Guid?)null)
+                            .SetProperty(
+                                saga => saga.RecoveryLeaseUntilUtc,
+                                (DateTime?)null),
+                            CancellationToken.None);
                 }
             }
+
         }
 
         private async Task RecoverCompensationAsync(
             Guid sagaId, 
+            Guid leaseId,
             CancellationToken cancellationToken)
         {
             using var scope = _scopeFactory.CreateScope();
@@ -124,7 +192,11 @@ namespace BookingService.Saga
                 x => x.SagaId == sagaId,
                 cancellationToken);
 
-            if (saga == null || saga.Status != BookingSagaStatus.Compensating)
+            if (saga == null ||
+                saga.RecoveryLeaseId != leaseId ||
+                !saga.RecoveryLeaseUntilUtc.HasValue ||
+                saga.RecoveryLeaseUntilUtc.Value <= DateTime.UtcNow ||
+                saga.Status != BookingSagaStatus.Compensating)
             {
                 return;
             }
@@ -157,7 +229,7 @@ namespace BookingService.Saga
 
                     booking.Status = BookingStatuses.Cancelled;
 
-                    booking.StatusHistory.Add(new BookingStatusHistory
+                    var history = new BookingStatusHistory
                     {
                         HistoryId = Guid.NewGuid(),
                         BookingId = booking.BookingId,
@@ -166,11 +238,21 @@ namespace BookingService.Saga
                         ChangedBy = booking.CustomerUserId,
                         ChangedAt = DateTime.UtcNow,
                         Reason = "Saga recovery completed compensation."
-                    });
+                    };
+
+                    dbContext.BookingStatusHistories.Add(history);
+                    booking.StatusHistory.Add(history);
                 }
 
                 saga.Status = BookingSagaStatus.Cancelled;
                 saga.UpdatedAtUtc = DateTime.UtcNow;
+
+                if (!await OwnsValidLeaseAsync(
+                    dbContext, sagaId, leaseId,
+                    BookingSagaStatus.Compensating, cancellationToken))
+                {
+                    return;
+                }
 
                 await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -197,6 +279,7 @@ namespace BookingService.Saga
 
         private async Task RecoverReservationAsync(
             Guid sagaId,
+            Guid leaseId,
             CancellationToken cancellationToken)
         {
             using var scope = _scopeFactory.CreateScope();
@@ -216,6 +299,9 @@ namespace BookingService.Saga
                     cancellationToken);
 
             if (saga == null ||
+                saga.RecoveryLeaseId != leaseId ||
+                !saga.RecoveryLeaseUntilUtc.HasValue ||
+                saga.RecoveryLeaseUntilUtc.Value <= DateTime.UtcNow ||
                 (saga.Status != BookingSagaStatus.Started &&
                  saga.Status != BookingSagaStatus.ReservingEquipment))
             {
@@ -245,10 +331,18 @@ namespace BookingService.Saga
 
                 saga.UpdatedAtUtc = DateTime.UtcNow;
 
+                if (!await OwnsValidLeaseAsync(
+                    dbContext, sagaId, leaseId,
+                    BookingSagaStatus.Compensating, cancellationToken))
+                {
+                    return;
+                }
+
                 await dbContext.SaveChangesAsync(cancellationToken);
 
                 await RecoverCompensationAsync(
                     sagaId,
+                    leaseId,
                     cancellationToken);
 
                 return;
@@ -269,11 +363,7 @@ namespace BookingService.Saga
                     .Select(x => x.EquipmentUnitId)
                     .ToList();
 
-                // Make sure the Saga is marked as reserving.
-                saga.Status = BookingSagaStatus.ReservingEquipment;
-                saga.UpdatedAtUtc = DateTime.UtcNow;
-
-                await dbContext.SaveChangesAsync(cancellationToken);
+           
 
                 // Retry using the original BookingId.
                 // WMS idempotency prevents duplicate active reservations.
@@ -284,13 +374,30 @@ namespace BookingService.Saga
                     request.EndTime,
                     cancellationToken);
 
+                await dbContext.Entry(saga).ReloadAsync(cancellationToken);
+                await dbContext.Entry(booking).ReloadAsync(cancellationToken);
+
+                // Another process may have progressed this Saga.
+                if (saga.RecoveryLeaseId != leaseId ||
+                    !saga.RecoveryLeaseUntilUtc.HasValue ||
+                    saga.RecoveryLeaseUntilUtc.Value <= DateTime.UtcNow ||
+                    (saga.Status != BookingSagaStatus.Started &&
+                     saga.Status != BookingSagaStatus.ReservingEquipment))
+                {
+                    _logger.LogInformation(
+                        "Skipping recovery for Saga {SagaId}. Lease or status changed.",
+                        sagaId);
+
+                    return;
+                }
+
                 if (!reservation.Reserved)
                 {
                     var previousStatus = booking.Status;
 
                     booking.Status = BookingStatuses.Rejected;
 
-                    booking.StatusHistory.Add(new BookingStatusHistory
+                    var history = new BookingStatusHistory
                     {
                         HistoryId = Guid.NewGuid(),
                         BookingId = booking.BookingId,
@@ -299,12 +406,22 @@ namespace BookingService.Saga
                         ChangedBy = booking.CustomerUserId,
                         ChangedAt = DateTime.UtcNow,
                         Reason = reservation.ErrorMessage ??
-                                 "Equipment reservation could not be recovered."
-                    });
+                                "Equipment reservation could not be recovered."
+                    };
+
+                    dbContext.BookingStatusHistories.Add(history);
+                    booking.StatusHistory.Add(history);
 
                     saga.Status = BookingSagaStatus.Failed;
                     saga.FailureReason = reservation.ErrorMessage;
                     saga.UpdatedAtUtc = DateTime.UtcNow;
+
+                    if (!await OwnsValidLeaseAsync(
+                        dbContext, sagaId, leaseId,
+                        BookingSagaStatus.ReservingEquipment, cancellationToken))
+                    {
+                        return;
+                    }
 
                     await dbContext.SaveChangesAsync(cancellationToken);
                     return;
@@ -315,7 +432,8 @@ namespace BookingService.Saga
                     booking,
                     saga,
                     request,
-                    reservation.Units);
+                    reservation.Units,
+                    leaseId);
 
                 _logger.LogInformation(
                     "Reservation recovery completed for BookingId: {BookingId}",
@@ -339,6 +457,7 @@ namespace BookingService.Saga
 
         private async Task RecoverConfirmationAsync(
             Guid sagaId,
+            Guid leaseId,
             CancellationToken cancellationToken)
         {
             using var scope = _scopeFactory.CreateScope();
@@ -354,6 +473,9 @@ namespace BookingService.Saga
                 cancellationToken);
 
             if (saga == null ||
+                saga.RecoveryLeaseId != leaseId ||
+                !saga.RecoveryLeaseUntilUtc.HasValue ||
+                saga.RecoveryLeaseUntilUtc.Value <= DateTime.UtcNow ||
                 saga.Status != BookingSagaStatus.ConfirmingBooking)
             {
                 return;
@@ -380,7 +502,15 @@ namespace BookingService.Saga
                 {
                     saga.Status = BookingSagaStatus.Completed;
                     saga.UpdatedAtUtc = DateTime.UtcNow;
+
+                    if (!await OwnsValidLeaseAsync(
+                        db, sagaId, leaseId,
+                        BookingSagaStatus.ConfirmingBooking, cancellationToken))
+                    {
+                        return;
+                    }
                     await db.SaveChangesAsync(cancellationToken);
+
                     return;
                 }
                 if (saga.PaymentId == null)
@@ -449,6 +579,13 @@ namespace BookingService.Saga
                 saga.Status = BookingSagaStatus.Completed;
                 saga.UpdatedAtUtc = DateTime.UtcNow;
                 saga.FailureReason = null;
+
+                if (!await OwnsValidLeaseAsync(
+                    db, sagaId, leaseId,
+                    BookingSagaStatus.ConfirmingBooking, cancellationToken))
+                {
+                    return;
+                }
 
                 await db.SaveChangesAsync(cancellationToken);
 

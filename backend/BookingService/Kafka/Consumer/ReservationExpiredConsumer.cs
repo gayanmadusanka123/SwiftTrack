@@ -1,13 +1,15 @@
+
 using BookingService.Model;
 using BookingService.Model.Entity;
 using BookingService.Saga;
 using BookingService.Services;
 using Microsoft.EntityFrameworkCore;
-using System;
+using System.Data;
 
 namespace BookingService.Kafka.Consumer;
 
 public record ReservationExpiredIntegrationEvent(Guid EventId, Guid BookingId);
+
 public class ReservationExpiredConsumer
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -22,54 +24,97 @@ public class ReservationExpiredConsumer
     }
 
     internal async Task HandleAsync(
-        ReservationExpiredIntegrationEvent message, 
+        ReservationExpiredIntegrationEvent message,
         CancellationToken stoppingToken)
     {
         using var scope = _scopeFactory.CreateScope();
+
         var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
 
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            stoppingToken);
+
+        // 1. Check Inbox for duplicate delivery.
         var alreadyProcessed = await db.ProcessedIntegrationEvents
-            .AnyAsync(
-                x => x.EventId == message.EventId,
-                stoppingToken);
+            .AnyAsync(x => x.EventId == message.EventId, stoppingToken);
 
         if (alreadyProcessed)
         {
+            await transaction.CommitAsync(stoppingToken);
             return;
         }
 
+        // 2. Load Booking and Saga.
         var booking = await db.Bookings
-            .FirstOrDefaultAsync(b => b.BookingId == message.BookingId, stoppingToken);
+            .FirstOrDefaultAsync(
+                b => b.BookingId == message.BookingId,
+                stoppingToken);
 
         if (booking == null)
-            return;
+        {
+            throw new InvalidOperationException(
+                $"Booking {message.BookingId} was not found for reservation expiry.");
+        }
 
         var saga = await db.BookingSagas
-            .FirstOrDefaultAsync(s => s.BookingId == message.BookingId, stoppingToken);
+            .FirstOrDefaultAsync(
+                s => s.BookingId == message.BookingId,
+                stoppingToken);
 
         if (saga == null)
         {
-            _logger.LogWarning(
-                "Saga not found for expired booking {BookingId}.",
-                message.BookingId);
-            return;
+            throw new InvalidOperationException(
+                $"Saga was not found for expired booking {message.BookingId}.");
         }
 
-        // Ignore duplicate events and bookings already completed.
-        if (saga.Status == BookingSagaStatus.Completed ||
+        // 3. Ignore terminal bookings, but record the event in the Inbox.
+        var isTerminal =
+            saga.Status == BookingSagaStatus.Completed ||
             saga.Status == BookingSagaStatus.Cancelled ||
-            booking.Status == BookingStatuses.Confirmed)
+            saga.Status == BookingSagaStatus.Failed ||
+            booking.Status == BookingStatuses.Confirmed ||
+            booking.Status == BookingStatuses.Cancelled ||
+            booking.Status == BookingStatuses.Rejected;
+
+        if (isTerminal)
         {
+            db.ProcessedIntegrationEvents.Add(
+                new ProcessedIntegrationEvent
+                {
+                    EventId = message.EventId,
+                    BookingId = message.BookingId,
+                    EventType = nameof(ReservationExpiredIntegrationEvent),
+                    ProcessedAtUtc = DateTime.UtcNow
+                });
+
+            await db.SaveChangesAsync(stoppingToken);
+            await transaction.CommitAsync(stoppingToken);
+
+            _logger.LogInformation(
+                "Expiry event ignored because Booking {BookingId} is already terminal.",
+                message.BookingId);
+
             return;
         }
 
-        if (saga.Status != BookingSagaStatus.AwaitingPayment ||
-            booking.Status != BookingStatuses.PendingPayment)
+        // 4. Only accept the expected booking and Saga states.
+        var canHandleExpiry =
+            (saga.Status == BookingSagaStatus.ReservingEquipment ||
+             saga.Status == BookingSagaStatus.AwaitingPayment)
+            &&
+            (booking.Status == BookingStatuses.Pending ||
+             booking.Status == BookingStatuses.PendingPayment);
+
+        if (!canHandleExpiry)
         {
-            return;
+            throw new InvalidOperationException(
+                $"Unexpected expiry state for Booking {message.BookingId}. " +
+                $"BookingStatus={booking.Status}, SagaStatus={saga.Status}");
         }
 
-        string oldStatus = booking.Status;
+        // 5. Cancel Booking.
+        var oldStatus = booking.Status;
 
         booking.Status = BookingStatuses.Cancelled;
 
@@ -82,25 +127,31 @@ public class ReservationExpiredConsumer
                 NewStatus = BookingStatuses.Cancelled,
                 ChangedAt = DateTime.UtcNow,
                 ChangedBy = Guid.Empty,
-                Reason = "Reservation expired"
+                Reason = "Equipment reservation expired before payment."
             });
 
+        // 6. Cancel Saga.
         saga.Status = BookingSagaStatus.Cancelled;
         saga.UpdatedAtUtc = DateTime.UtcNow;
-        saga.FailureReason = "Equipment reservation expired before payment.";
+        saga.FailureReason =
+            "Equipment reservation expired before payment.";
 
-        db.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEvent
-        {
-            EventId = message.EventId,
-            BookingId = message.BookingId,
-            EventType = nameof(ReservationExpiredIntegrationEvent),
-            ProcessedAtUtc = DateTime.UtcNow
-        });
+        // 7. Record the event in the Inbox.
+        db.ProcessedIntegrationEvents.Add(
+            new ProcessedIntegrationEvent
+            {
+                EventId = message.EventId,
+                BookingId = message.BookingId,
+                EventType = nameof(ReservationExpiredIntegrationEvent),
+                ProcessedAtUtc = DateTime.UtcNow
+            });
 
+        // 8. Save everything atomically.
         await db.SaveChangesAsync(stoppingToken);
+        await transaction.CommitAsync(stoppingToken);
 
         _logger.LogInformation(
-            "Booking {BookingId} cancelled because its reservation expired. Saga cancelled.",
+            "Booking {BookingId} cancelled because its equipment reservation expired.",
             booking.BookingId);
     }
 }

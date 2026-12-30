@@ -59,6 +59,10 @@ public class BookingDbContext : DbContext
             entity.Property(x => x.UpdatedAtUtc).IsRequired();
 
             entity.Property(x => x.RowVersion).IsRowVersion();
+
+            entity.Property(x => x.RecoveryLeaseId);
+
+            entity.Property(x => x.RecoveryLeaseUntilUtc);
         });
 
         modelBuilder.Entity<ProcessedIntegrationEvent>(entity =>
